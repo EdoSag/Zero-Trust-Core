@@ -772,6 +772,9 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String get taglinePrivacy => 'בדיקת פרטיות לטלפון';
 
   @override
+  String get taglineDoctor => 'בדיקה למכשיר שלא מתנהג כמו שצריך';
+
+  @override
   String planName(String name) {
     return 'תוכנית: $name';
   }

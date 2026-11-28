@@ -12,6 +12,7 @@ class ZtSuiteApp {
     required this.accent,
     required this.androidPackage,
     this.available = true,
+    this.hasAccount = true,
   });
 
   /// Same as `ZtAppConfig.appId`.
@@ -34,6 +35,11 @@ class ZtSuiteApp {
   /// Zero-Trust apps", but its data is still backed up and its brand still
   /// shows in the app itself.
   final bool available;
+
+  /// False for an app that never signs in and keeps nothing in the account
+  /// (ZT Doctor). It has no data to back up and no account to hand over,
+  /// and "Other Zero-Trust apps" does not say "same account" under it.
+  final bool hasAccount;
 
   String get fullName => 'Zero-Trust $name';
 
@@ -223,6 +229,17 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const doctor = ZtSuiteApp(
+    appId: 'doctor',
+    name: 'Doctor',
+    tagline: 'A check-up for a device that misbehaves',
+    icon: Icons.troubleshoot,
+    accent: Color(0xFF84CC16), // lime
+    androidPackage: 'dev.sagron.zerotrustdoctor',
+    available: false, // not out yet
+    hasAccount: false,
+  );
+
   /// Every app, in the website's order.
   static const List<ZtSuiteApp> apps = [
     notes,
@@ -244,6 +261,7 @@ abstract final class ZtSuite {
     authenticator,
     assist,
     privacy,
+    doctor,
   ];
 
   static ZtSuiteApp? byId(String appId) {

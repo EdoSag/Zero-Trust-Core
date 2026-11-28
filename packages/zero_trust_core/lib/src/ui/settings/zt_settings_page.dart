@@ -371,8 +371,10 @@ class ZtSettingsPage extends ConsumerWidget {
                 ListTile(
                   leading: ZtBrandMark(app: app, size: 40),
                   title: Text(app.fullName),
-                  subtitle: Text(ZtL10n.of(context)
-                      .taglineSameAccount(_tagline(context, app))),
+                  subtitle: Text(app.hasAccount
+                      ? ZtL10n.of(context)
+                          .taglineSameAccount(_tagline(context, app))
+                      : _tagline(context, app)),
                   trailing: const Icon(Icons.open_in_new, size: 20),
                   onTap: () => onOpenUrl!(app.playStoreUrl),
                 ),
@@ -417,6 +419,7 @@ class ZtSettingsPage extends ConsumerWidget {
       'authenticator' => l.taglineAuthenticator,
       'assist' => l.taglineAssist,
       'privacy' => l.taglinePrivacy,
+      'doctor' => l.taglineDoctor,
       _ => app.tagline,
     };
   }

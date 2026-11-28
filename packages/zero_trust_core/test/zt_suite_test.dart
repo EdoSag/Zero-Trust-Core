@@ -16,8 +16,12 @@ void main() {
     expect(ZtSuite.authenticator.androidPackage,
         'dev.sagron.zerotrustauthenticator');
     expect(ZtSuite.authenticator.available, isFalse);
-    expect(ZtSuite.apps.where((a) => !a.available),
-        [ZtSuite.authenticator, ZtSuite.assist, ZtSuite.privacy]);
+    expect(ZtSuite.apps.where((a) => !a.available), [
+      ZtSuite.authenticator,
+      ZtSuite.assist,
+      ZtSuite.privacy,
+      ZtSuite.doctor
+    ]);
   });
 
   test('ZT Assist is listed but not offered yet', () {
@@ -37,5 +41,17 @@ void main() {
     // What the user ticked or accepted on each phone is part of a full
     // backup. The list of installed apps is never stored, so it is not.
     expect(ZtBackup.apps, contains('privacy'));
+  });
+
+  test('ZT Doctor is listed, not offered yet, and has no account', () {
+    expect(ZtSuite.byId('doctor'), same(ZtSuite.doctor));
+    expect(
+        ZtSuite.byPackage('dev.sagron.zerotrustdoctor'), same(ZtSuite.doctor));
+    expect(ZtSuite.doctor.available, isFalse);
+    expect(ZtSuite.doctor.hasAccount, isFalse);
+    // It is the only app without an account.
+    expect(ZtSuite.apps.where((a) => !a.hasAccount), [ZtSuite.doctor]);
+    // It keeps nothing in the account, so a backup never names it.
+    expect(ZtBackup.apps, isNot(contains('doctor')));
   });
 }
