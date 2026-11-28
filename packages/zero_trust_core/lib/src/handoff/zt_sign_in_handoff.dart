@@ -283,11 +283,16 @@ class ZtSignInHandoff {
   /// The other Zero-Trust apps on this phone that could hand over their
   /// account, in the suite's order.
   Future<List<ZtHandoffApp>> givers() async {
-    final found = (await _channel
-            .siblings([for (final a in ZtSuite.apps) a.androidPackage]))
-        .toSet();
-    return [
+    // An app with no account (ZT Doctor) has nothing to hand over.
+    final apps = [
       for (final a in ZtSuite.apps)
+        if (a.hasAccount) a,
+    ];
+    final found =
+        (await _channel.siblings([for (final a in apps) a.androidPackage]))
+            .toSet();
+    return [
+      for (final a in apps)
         if (found.contains(a.androidPackage)) ZtHandoffApp(a, a.androidPackage),
     ];
   }

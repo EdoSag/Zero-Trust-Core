@@ -1334,6 +1334,12 @@ abstract class ZtLocalizations {
   /// **'A privacy check-up for your phone'**
   String get taglinePrivacy;
 
+  /// No description provided for @taglineDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'A check-up for a device that misbehaves'**
+  String get taglineDoctor;
+
   /// Settings row: the account's plan, e.g. 'Plan: Free'
   ///
   /// In en, this message translates to:

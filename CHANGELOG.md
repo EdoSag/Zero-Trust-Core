@@ -12,6 +12,12 @@ Nothing for apps to change.
   class names in the APK (or app bundle) and fails when any is from a
   tracker on Exodus Privacy's list, the same list and the same rules as ZT
   Privacy's scan. An app turns it on by adding that step to its workflow.
+- ZT Doctor joins the suite list (`ZtSuite.doctor`, app id `doctor`), not
+  offered in "Other Zero-Trust apps" until it is released. It is the first
+  app with no account: `ZtSuiteApp.hasAccount` is false for it, so a full
+  backup and the sign-in handoff leave it out and its line in "Other
+  Zero-Trust apps" does not say "same account". It has no keys, so the
+  release checks do not list it.
 - ZT Privacy joins the suite list (`ZtSuite.privacy`, app id `privacy`),
   not offered in "Other Zero-Trust apps" until it is released. What the
   user ticked or accepted on each phone is part of a full backup. The

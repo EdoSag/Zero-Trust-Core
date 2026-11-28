@@ -206,6 +206,7 @@
   "taglineAuthenticator": "קודים לכניסה בשני שלבים",
   "taglineAssist": "עוזר AI פרטי שרץ בטלפון עצמו",
   "taglinePrivacy": "בדיקת פרטיות לטלפון",
+  "taglineDoctor": "בדיקה למכשיר שלא מתנהג כמו שצריך",
   "planName": "תוכנית: {name}",
   "planFree": "חינם",
   "planRenews": "מתחדשת ב-{date}",

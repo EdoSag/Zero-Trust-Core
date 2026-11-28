@@ -390,6 +390,7 @@
   "taglineAuthenticator": "Two-step sign-in codes",
   "taglineAssist": "A private AI assistant that runs on your phone",
   "taglinePrivacy": "A privacy check-up for your phone",
+  "taglineDoctor": "A check-up for a device that misbehaves",
   "planName": "Plan: {name}",
   "@planName": {
     "description": "Settings row: the account's plan, e.g. 'Plan: Free'",

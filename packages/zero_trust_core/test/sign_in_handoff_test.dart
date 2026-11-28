@@ -208,6 +208,13 @@ void main() {
           isEmpty);
     });
 
+    test('an app with no account is never asked for one', () async {
+      // ZT Doctor is signed with the same key but never signs in.
+      phone.install(ZtSuite.doctor.androidPackage);
+      expect(
+          (await notesHandoff.givers()).map((g) => g.label), ['ZT Calendar']);
+    });
+
     test('an answer not sealed for this request is ignored', () async {
       final waiting = ZtSignInHandoff(
           phone.install(ZtSuite.meds.androidPackage),
@@ -272,7 +279,12 @@ void main() {
           .allMatches(manifest)
           .map((m) => m.group(1))
           .toSet();
-      expect(listed, {for (final a in ZtSuite.apps) a.androidPackage});
+      // Every app that has an account to hand over. ZT Doctor has none, so
+      // no app needs to see it.
+      expect(listed, {
+        for (final a in ZtSuite.apps)
+          if (a.hasAccount) a.androidPackage
+      });
     });
 
     test('a grant survives the trip and nothing else decodes', () {
