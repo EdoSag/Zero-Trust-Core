@@ -775,6 +775,9 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String get taglineDoctor => 'בדיקה למכשיר שלא מתנהג כמו שצריך';
 
   @override
+  String get taglineMessages => 'הודעות טקסט וצ\'אט פרטי';
+
+  @override
   String planName(String name) {
     return 'תוכנית: $name';
   }

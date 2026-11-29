@@ -17,6 +17,7 @@ void main() {
         'dev.sagron.zerotrustauthenticator');
     expect(ZtSuite.authenticator.available, isFalse);
     expect(ZtSuite.apps.where((a) => !a.available), [
+      ZtSuite.messages,
       ZtSuite.authenticator,
       ZtSuite.assist,
       ZtSuite.privacy,
@@ -41,6 +42,18 @@ void main() {
     // What the user ticked or accepted on each phone is part of a full
     // backup. The list of installed apps is never stored, so it is not.
     expect(ZtBackup.apps, contains('privacy'));
+  });
+
+  test('ZT Messages is listed but not offered yet', () {
+    expect(ZtSuite.byId('messages'), same(ZtSuite.messages));
+    expect(ZtSuite.byPackage('dev.sagron.zerotrustmessages'),
+        same(ZtSuite.messages));
+    expect(ZtSuite.messages.available, isFalse);
+    // It sits next to ZT Phone, the app it pairs with.
+    final ids = ZtSuite.apps.map((a) => a.appId).toList();
+    expect(ids.indexOf('messages'), ids.indexOf('phone') + 1);
+    // Chats and the opt-in text backup are part of a full backup.
+    expect(ZtBackup.apps, contains('messages'));
   });
 
   test('ZT Doctor is listed, not offered yet, and has no account', () {

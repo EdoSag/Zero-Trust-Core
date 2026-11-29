@@ -766,6 +766,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String get taglineDoctor => 'A check-up for a device that misbehaves';
 
   @override
+  String get taglineMessages => 'Texts and private chat';
+
+  @override
   String planName(String name) {
     return 'Plan: $name';
   }

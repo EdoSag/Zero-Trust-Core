@@ -229,6 +229,16 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const messages = ZtSuiteApp(
+    appId: 'messages',
+    name: 'Messages',
+    tagline: 'Texts and private chat',
+    icon: Icons.chat_bubble_outline,
+    accent: Color(0xFF22C55E), // green
+    androidPackage: 'dev.sagron.zerotrustmessages',
+    available: false, // not out yet
+  );
+
   static const doctor = ZtSuiteApp(
     appId: 'doctor',
     name: 'Doctor',
@@ -249,6 +259,7 @@ abstract final class ZtSuite {
     calendar,
     browser,
     phone,
+    messages,
     time,
     quests,
     camera,

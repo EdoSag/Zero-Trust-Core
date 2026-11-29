@@ -410,6 +410,7 @@ class ZtSettingsPage extends ConsumerWidget {
       'calendar' => l.taglineCalendar,
       'browser' => l.taglineBrowser,
       'phone' => l.taglinePhone,
+      'messages' => l.taglineMessages,
       'camera' => l.taglineCamera,
       'gallery' => l.taglineGallery,
       'home' => l.taglineHome,

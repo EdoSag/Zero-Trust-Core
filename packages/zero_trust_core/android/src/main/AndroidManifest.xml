@@ -23,5 +23,6 @@
         <package android:name="dev.sagron.zerotrustauthenticator" />
         <package android:name="dev.sagron.zerotrustassist" />
         <package android:name="dev.sagron.zerotrustprivacy" />
+        <package android:name="dev.sagron.zerotrustmessages" />
     </queries>
 </manifest>
