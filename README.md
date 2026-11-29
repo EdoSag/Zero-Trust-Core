@@ -23,6 +23,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_crypto` | Pure Dart: canonical base64, AES-256-GCM sealed boxes, Ed25519, PBKDF2/HKDF, key hierarchy, recovery key |
 | `packages/zt_places` | Flutter plugin: on-device place reminders (arrive / leave) and the shared place picker |
 | `packages/zt_assist` | Flutter plugin: ask ZT Assist, the private AI on the same phone, to summarize, rewrite, proofread, translate or title a text |
+| `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
@@ -449,6 +450,51 @@ final answer = await assist.run(
 final read = ZtAssistQuickAdd.fromAnswer(answer, text: line, now: DateTime.now());
 if (read == null) { /* not understood: keep the app's own reading */ }
 ```
+
+### ZT Assist actions (`packages/zt_actions`)
+
+ZT Assist turns a sentence like "add milk to my shopping list" into one
+action and hands it to the app that owns the data. The app checks the
+details again, shows its own filled preview and saves only after the
+user's tap: ZT Assist never writes another app's data. `ZtActionCatalog`
+is the shared list of actions, with the details each one takes and how
+they are checked. A separate package, so the main package and the desktop
+builds stay as they are. Android only.
+
+An app that takes actions adds an intent filter and two meta-data lines to
+its main activity (which must not be `singleTask` or `singleInstance`):
+
+```xml
+<intent-filter>
+    <action android:name="bz.zerotrust.action.RUN"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+</intent-filter>
+<meta-data android:name="bz.zerotrust.actions" android:value="tasks.add,tasks.complete"/>
+<meta-data android:name="bz.zerotrust.actions.protocol" android:value="1"/>
+```
+
+Then, after the normal unlock:
+
+```dart
+final call = await ZtActions.instance.incoming();   // FakeZtActions in tests
+if (call == null) return;                            // opened the usual way
+final spec = ZtActionCatalog.byId(call.action);
+if (spec == null || call.protocol > ZtActionContract.protocol) {
+  await ZtActions.instance.answer(const ZtActionResult(ZtActionStatus.needsUpdate));
+  return;
+}
+final check = spec.check(call.values);   // drops anything wrong
+// Show the app's own filled preview with check.values. On Save:
+await ZtActions.instance.answer(const ZtActionResult(ZtActionStatus.done,
+    message: 'Added to Shopping'));      // closes the screen, back to ZT Assist
+```
+
+Only ZT Assist (`dev.sagron.zerotrustassist`), signed with the suite's
+key, can hand an action over; the plugin checks the caller when the screen
+is created and closes it otherwise. ZT Assist hands actions only to apps
+signed with its own key. Questions ("what's on tomorrow") need no code in
+the app: ZT Assist reads its own read-only copy, once the user allows it
+per app.
 
 ### Attachments
 
