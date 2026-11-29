@@ -207,6 +207,7 @@
   "taglineAssist": "עוזר AI פרטי שרץ בטלפון עצמו",
   "taglinePrivacy": "בדיקת פרטיות לטלפון",
   "taglineDoctor": "בדיקה למכשיר שלא מתנהג כמו שצריך",
+  "taglineMessages": "הודעות טקסט וצ'אט פרטי",
   "planName": "תוכנית: {name}",
   "planFree": "חינם",
   "planRenews": "מתחדשת ב-{date}",

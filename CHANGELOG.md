@@ -7,6 +7,10 @@ an app must change.
 
 Nothing for apps to change.
 
+- ZT Messages joins the suite list (`ZtSuite.messages`, app id `messages`),
+  next to ZT Phone and not offered in "Other Zero-Trust apps" until it is
+  released. Its data was already part of a full backup. The release checks
+  know its keys.
 - `zt_release_checks` 0.2.0: the zero-tracker check. After the release
   build, `dart run zt_release_checks:zt_tracker_check <app.apk>` reads the
   class names in the APK (or app bundle) and fails when any is from a

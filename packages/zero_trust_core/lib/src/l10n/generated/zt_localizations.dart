@@ -1340,6 +1340,12 @@ abstract class ZtLocalizations {
   /// **'A check-up for a device that misbehaves'**
   String get taglineDoctor;
 
+  /// No description provided for @taglineMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts and private chat'**
+  String get taglineMessages;
+
   /// Settings row: the account's plan, e.g. 'Plan: Free'
   ///
   /// In en, this message translates to:
