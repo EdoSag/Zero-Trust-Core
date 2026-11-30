@@ -3,9 +3,10 @@
 Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
 an app must change.
 
-## Unreleased
+## 1.1.0
 
-Nothing for apps to change.
+Nothing for apps to change: move to `ref: v1.1.0` like to 1.0.1. The new
+packages below are opt-in.
 
 - ZT Messages joins the suite list (`ZtSuite.messages`, app id `messages`),
   next to ZT Phone and not offered in "Other Zero-Trust apps" until it is
@@ -46,6 +47,11 @@ Nothing for apps to change.
   length, a reminder and a place, and `ZtAssistQuickAdd.fromAnswer` checks
   the answer before an app uses it. A ZT Assist from before this job
   answers "needs an update".
+- New package `packages/zt_actions` 0.1.0 (Flutter plugin, Android): ZT
+  Assist hands an action, such as "add a task" or "log a dose", to the app
+  that owns the data. The app checks the details, shows its own filled
+  preview and saves only after the user's tap. See the "ZT Assist actions"
+  section of the README.
 
 ## 1.0.1
 
