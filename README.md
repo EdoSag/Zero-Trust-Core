@@ -1,17 +1,37 @@
 # Zero-Trust Core
 
-Shared foundation for every Zero-Trust app (Fitness, Contacts, Tasks, Notes, …): one account, one key hierarchy, one vault lock, one look.
+Shared foundation for every Zero-Trust app: one account, one key hierarchy,
+one vault lock, one look. Part of the [Zero-Trust suite](https://zerotrust.bz).
+
+Apps built on it: [Notes](https://github.com/EdoSag/Zero-Trust-Notes), [Tasks](https://github.com/EdoSag/Zero-Trust-Tasks), [Calendar](https://github.com/EdoSag/Zero-Trust-Calendar), [Contacts](https://github.com/EdoSag/Zero-Trust-Contacts), [Phone](https://github.com/EdoSag/Zero-Trust-Phone), [Fitness](https://github.com/EdoSag/Zero-Trust-Fitness), [Meds](https://github.com/EdoSag/Zero-Trust-Meds), [Time](https://github.com/EdoSag/Zero-Trust-Time), [Quests](https://github.com/EdoSag/Zero-Trust-Quests), [Browser](https://github.com/EdoSag/Zero-Trust-Browser), [Clock](https://github.com/EdoSag/Zero-Trust-Clock), [Camera](https://github.com/EdoSag/Zero-Trust-Camera), [Gallery](https://github.com/EdoSag/Zero-Trust-Gallery), [Home](https://github.com/EdoSag/Zero-Trust-Home), [Family](https://github.com/EdoSag/Zero-Trust-Family), [Keyboard](https://github.com/EdoSag/Zero-Trust-Keyboard), [Authenticator](https://github.com/EdoSag/Zero-Trust-Authenticator), [Assist](https://github.com/EdoSag/Zero-Trust-Assist),
+[Privacy](https://github.com/EdoSag/Zero-Trust-Privacy),
+[Messages](https://github.com/EdoSag/Zero-Trust-Messages),
+and the early [Mail](https://github.com/EdoSag/Zero-Trust-Mail). On the phone
+each is called "ZT <App>"; in stores and on release pages, "Zero-Trust <App>".
+
+**Zero-knowledge.** Everything an app stores is encrypted on the device, with
+keys made from the password, before it is sent. The server holds only
+ciphertext, and the password itself is never sent (see
+[Key hierarchy](#key-hierarchy) and
+[Sign-in never sends the real password](#sign-in-never-sends-the-real-password)).
+The recovery key shown at sign-up is the only way back in when the password
+is forgotten. What this does and doesn't protect against:
+[zerotrust.bz/security](https://zerotrust.bz/security/).
 
 | Path | What |
 |---|---|
 | `packages/zt_crypto` | Pure Dart: canonical base64, AES-256-GCM sealed boxes, Ed25519, PBKDF2/HKDF, key hierarchy, recovery key |
 | `packages/zt_places` | Flutter plugin: on-device place reminders (arrive / leave) and the shared place picker |
+| `packages/zt_assist` | Flutter plugin: ask ZT Assist, the private AI on the same phone, to summarize, rewrite, proofread, translate or title a text |
+| `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
-| `supabase/functions/delete-account` | Edge Function behind in-app account deletion |
+| `supabase/functions` | Edge Functions: `delete-account` and `account-deletion` (account deletion with a 7-day grace and a "Keep my account" link), `change-email`, `sign-in-handoff` (sign in once per phone), `crash-report` (opt-in, not tied to an account) and `planner-ai` (ZT Calendar's optional AI helper, off unless switched on) |
+| `android-widget-kit` | The shared look of every app's Android home screen widgets |
+| `web-kit`, `tool` | What every web build ships (strict Content Security Policy page, manifest, headers) and the scripts that apply it |
 
 ## Key hierarchy
 
@@ -32,7 +52,7 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: v1.0.1  # always pin a release tag; see CHANGELOG.md
+      ref: v1.1.0  # always pin a release tag; see CHANGELOG.md
 ```
 
 ```dart
@@ -387,6 +407,95 @@ await places.collect();                         // on unlock and resume
 Keep reminders and "My places" in the app's own encrypted store and pass
 the full list to `sync` whenever it changes. iOS is not built yet.
 
+### Ask ZT Assist (`packages/zt_assist`)
+
+ZT Assist holds the suite's AI model and runs it on the phone. Any other
+Zero-Trust app can hand it a text and get the answer back piece by piece.
+The text goes from one app to the other on the same phone and nowhere
+else. A separate package, so only apps that use it can see ZT Assist.
+
+```dart
+final assist = ZtAssist.instance;               // FakeZtAssist in tests
+if (!await assist.isInstalled()) return;        // or offer ZtAssist.installUrl
+final answer = assist.ask(const ZtAssistRequest(
+    task: ZtAssistTask.summarize, text: noteText));
+await for (final event in answer) {
+  switch (event) {
+    case ZtAssistChunk(:final text): shown += text;
+    case ZtAssistDone(:final truncated): /* say so when only the start was read */
+  }
+}
+```
+
+`run` gives the whole answer at once. A failure arrives as a
+`ZtAssistException` whose `error` says what to tell the user (not
+installed, no model downloaded yet, ZT Assist needs an update, out of
+memory). Cancelling the subscription stops the model. The wording of each
+job lives in ZT Assist, so it improves for every app with one update of
+ZT Assist. Only apps signed with the suite's key are answered, and the
+package only talks to a ZT Assist signed with that key. Android only.
+
+Quick add: `ZtAssistTask.quickAdd` reads a typed line ("dentist tomorrow at
+9, remind me an hour before") into JSON, and `ZtAssistQuickAdd.fromAnswer`
+checks it: a day that does not exist or is past, a time the line gives no
+reason for and a place the line does not name are dropped. An app keeps its
+own reading of the line and puts the two together: the day from its own
+reading where it found one (code counts days exactly), the title, time,
+length, reminder and place from ZT Assist where it has one. The result is
+shown before anything is saved.
+
+```dart
+final answer = await assist.run(
+    ZtAssistRequest(task: ZtAssistTask.quickAdd, text: line));
+final read = ZtAssistQuickAdd.fromAnswer(answer, text: line, now: DateTime.now());
+if (read == null) { /* not understood: keep the app's own reading */ }
+```
+
+### ZT Assist actions (`packages/zt_actions`)
+
+ZT Assist turns a sentence like "add milk to my shopping list" into one
+action and hands it to the app that owns the data. The app checks the
+details again, shows its own filled preview and saves only after the
+user's tap: ZT Assist never writes another app's data. `ZtActionCatalog`
+is the shared list of actions, with the details each one takes and how
+they are checked. A separate package, so the main package and the desktop
+builds stay as they are. Android only.
+
+An app that takes actions adds an intent filter and two meta-data lines to
+its main activity (which must not be `singleTask` or `singleInstance`):
+
+```xml
+<intent-filter>
+    <action android:name="bz.zerotrust.action.RUN"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+</intent-filter>
+<meta-data android:name="bz.zerotrust.actions" android:value="tasks.add,tasks.complete"/>
+<meta-data android:name="bz.zerotrust.actions.protocol" android:value="1"/>
+```
+
+Then, after the normal unlock:
+
+```dart
+final call = await ZtActions.instance.incoming();   // FakeZtActions in tests
+if (call == null) return;                            // opened the usual way
+final spec = ZtActionCatalog.byId(call.action);
+if (spec == null || call.protocol > ZtActionContract.protocol) {
+  await ZtActions.instance.answer(const ZtActionResult(ZtActionStatus.needsUpdate));
+  return;
+}
+final check = spec.check(call.values);   // drops anything wrong
+// Show the app's own filled preview with check.values. On Save:
+await ZtActions.instance.answer(const ZtActionResult(ZtActionStatus.done,
+    message: 'Added to Shopping'));      // closes the screen, back to ZT Assist
+```
+
+Only ZT Assist (`dev.sagron.zerotrustassist`), signed with the suite's
+key, can hand an action over; the plugin checks the caller when the screen
+is created and closes it otherwise. ZT Assist hands actions only to apps
+signed with its own key. Questions ("what's on tomorrow") need no code in
+the app: ZT Assist reads its own read-only copy, once the user allows it
+per app.
+
 ### Attachments
 
 ```dart
@@ -609,6 +718,27 @@ Android widgets in every app use the shared look in
   $(for f in migrations/*.sql; do echo -f "$f"; done) -f tests/key_guard_test.sql \
   -f tests/vault_items_test.sql -f tests/attachments_test.sql)
 ```
+
+## Branches and releases
+
+Work happens on `Dev`: pull requests target `Dev`, never `main`. A release is
+one `Dev` → `main` pull request, tagged `vX.Y.Z` on `main` afterwards. Apps
+depend on the core by tag; [CHANGELOG.md](CHANGELOG.md) says what an app must
+change for each version. CI (`.github/workflows/ci.yml`) runs the tests above
+with Flutter 3.47.9.
+
+Never add `cryptography_flutter` to the core or an app: it breaks the key
+derivation and sign-in fails.
+
+## Support and security
+
+- Help centre: [zerotrust.bz/help](https://zerotrust.bz/help/). Questions and
+  account deletion: support@zerotrust.bz.
+- Security problems: please report them privately to cyber@zerotrust.bz. What
+  the encryption does and doesn't protect against is on
+  [zerotrust.bz/security](https://zerotrust.bz/security/).
+- [Privacy policy](https://zerotrust.bz/privacy/) and
+  [terms](https://zerotrust.bz/terms/).
 
 ## License
 

@@ -12,6 +12,7 @@ class ZtSuiteApp {
     required this.accent,
     required this.androidPackage,
     this.available = true,
+    this.hasAccount = true,
   });
 
   /// Same as `ZtAppConfig.appId`.
@@ -34,6 +35,11 @@ class ZtSuiteApp {
   /// Zero-Trust apps", but its data is still backed up and its brand still
   /// shows in the app itself.
   final bool available;
+
+  /// False for an app that never signs in and keeps nothing in the account
+  /// (ZT Doctor). It has no data to back up and no account to hand over,
+  /// and "Other Zero-Trust apps" does not say "same account" under it.
+  final bool hasAccount;
 
   String get fullName => 'Zero-Trust $name';
 
@@ -203,6 +209,47 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const assist = ZtSuiteApp(
+    appId: 'assist',
+    name: 'Assist',
+    tagline: 'A private AI assistant that runs on your phone',
+    icon: Icons.auto_awesome_outlined,
+    accent: Color(0xFFD946EF), // fuchsia
+    androidPackage: 'dev.sagron.zerotrustassist',
+    available: false, // not out yet
+  );
+
+  static const privacy = ZtSuiteApp(
+    appId: 'privacy',
+    name: 'Privacy',
+    tagline: 'A privacy check-up for your phone',
+    icon: Icons.shield_outlined,
+    accent: Color(0xFF64748B), // slate
+    androidPackage: 'dev.sagron.zerotrustprivacy',
+    available: false, // not out yet
+  );
+
+  static const messages = ZtSuiteApp(
+    appId: 'messages',
+    name: 'Messages',
+    tagline: 'Texts and private chat',
+    icon: Icons.chat_bubble_outline,
+    accent: Color(0xFF22C55E), // green
+    androidPackage: 'dev.sagron.zerotrustmessages',
+    available: false, // not out yet
+  );
+
+  static const doctor = ZtSuiteApp(
+    appId: 'doctor',
+    name: 'Doctor',
+    tagline: 'A check-up for a device that misbehaves',
+    icon: Icons.troubleshoot,
+    accent: Color(0xFF84CC16), // lime
+    androidPackage: 'dev.sagron.zerotrustdoctor',
+    available: false, // not out yet
+    hasAccount: false,
+  );
+
   /// Every app, in the website's order.
   static const List<ZtSuiteApp> apps = [
     notes,
@@ -212,6 +259,7 @@ abstract final class ZtSuite {
     calendar,
     browser,
     phone,
+    messages,
     time,
     quests,
     camera,
@@ -222,6 +270,9 @@ abstract final class ZtSuite {
     meds,
     keyboard,
     authenticator,
+    assist,
+    privacy,
+    doctor,
   ];
 
   static ZtSuiteApp? byId(String appId) {

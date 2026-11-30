@@ -179,7 +179,8 @@ abstract final class ZtBackup {
 
   static List<String> get apps => {
         ...knownApps,
-        for (final app in ZtSuite.apps) app.appId,
+        for (final app in ZtSuite.apps)
+          if (app.hasAccount) app.appId,
       }.toList();
 
   /// Builds a backup of every app's items and files, sealed with

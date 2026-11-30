@@ -1,0 +1,24 @@
+name: zt_actions
+description: Lets ZT Assist hand an action, such as "add a task" or "log a dose", to the Zero-Trust app that owns the data, and lets that app answer. The app checks and saves it itself, after the user's tap.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.sagron.zt_actions
+        pluginClass: ZtActionsPlugin

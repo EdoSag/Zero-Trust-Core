@@ -3,6 +3,56 @@
 Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
 an app must change.
 
+## 1.1.0
+
+Nothing for apps to change: move to `ref: v1.1.0` like to 1.0.1. The new
+packages below are opt-in.
+
+- ZT Messages joins the suite list (`ZtSuite.messages`, app id `messages`),
+  next to ZT Phone and not offered in "Other Zero-Trust apps" until it is
+  released. Its data was already part of a full backup. The release checks
+  know its keys.
+- `zt_release_checks` 0.2.0: the zero-tracker check. After the release
+  build, `dart run zt_release_checks:zt_tracker_check <app.apk>` reads the
+  class names in the APK (or app bundle) and fails when any is from a
+  tracker on Exodus Privacy's list, the same list and the same rules as ZT
+  Privacy's scan. An app turns it on by adding that step to its workflow.
+- ZT Doctor joins the suite list (`ZtSuite.doctor`, app id `doctor`), not
+  offered in "Other Zero-Trust apps" until it is released. It is the first
+  app with no account: `ZtSuiteApp.hasAccount` is false for it, so a full
+  backup and the sign-in handoff leave it out and its line in "Other
+  Zero-Trust apps" does not say "same account". It has no keys, so the
+  release checks do not list it.
+- ZT Privacy joins the suite list (`ZtSuite.privacy`, app id `privacy`),
+  not offered in "Other Zero-Trust apps" until it is released. What the
+  user ticked or accepted on each phone is part of a full backup. The
+  release checks know its keys.
+- ZT Assist joins the suite list (`ZtSuite.assist`, app id `assist`), not
+  offered in "Other Zero-Trust apps" until it is released. Its chats are
+  part of a full backup. The release checks know its keys.
+- New package `packages/zt_assist` (Flutter plugin, Android): an app hands
+  a text to ZT Assist on the same phone and gets a summary, a rewrite, a
+  correction, a translation or a title back, piece by piece. Only apps
+  that want it depend on it:
+
+  ```yaml
+  zt_assist:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      ref: <the same ref as zero_trust_core>
+      path: packages/zt_assist
+  ```
+- `zt_assist` 0.2.0: quick add. `ZtAssistTask.quickAdd` has ZT Assist read
+  a typed line ("dentist tomorrow at 9") into a title, a day, a time, a
+  length, a reminder and a place, and `ZtAssistQuickAdd.fromAnswer` checks
+  the answer before an app uses it. A ZT Assist from before this job
+  answers "needs an update".
+- New package `packages/zt_actions` 0.1.0 (Flutter plugin, Android): ZT
+  Assist hands an action, such as "add a task" or "log a dose", to the app
+  that owns the data. The app checks the details, shows its own filled
+  preview and saves only after the user's tap. See the "ZT Assist actions"
+  section of the README.
+
 ## 1.0.1
 
 Nothing for apps to change: move to `ref: v1.0.1` like to 1.0.0.

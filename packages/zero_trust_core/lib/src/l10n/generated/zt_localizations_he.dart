@@ -766,6 +766,18 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String get taglineAuthenticator => 'קודים לכניסה בשני שלבים';
 
   @override
+  String get taglineAssist => 'עוזר AI פרטי שרץ בטלפון עצמו';
+
+  @override
+  String get taglinePrivacy => 'בדיקת פרטיות לטלפון';
+
+  @override
+  String get taglineDoctor => 'בדיקה למכשיר שלא מתנהג כמו שצריך';
+
+  @override
+  String get taglineMessages => 'הודעות טקסט וצ\'אט פרטי';
+
+  @override
   String planName(String name) {
     return 'תוכנית: $name';
   }

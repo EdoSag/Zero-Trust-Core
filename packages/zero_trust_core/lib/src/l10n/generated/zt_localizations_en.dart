@@ -757,6 +757,18 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String get taglineAuthenticator => 'Two-step sign-in codes';
 
   @override
+  String get taglineAssist => 'A private AI assistant that runs on your phone';
+
+  @override
+  String get taglinePrivacy => 'A privacy check-up for your phone';
+
+  @override
+  String get taglineDoctor => 'A check-up for a device that misbehaves';
+
+  @override
+  String get taglineMessages => 'Texts and private chat';
+
+  @override
   String planName(String name) {
     return 'Plan: $name';
   }

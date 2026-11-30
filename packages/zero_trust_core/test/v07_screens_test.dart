@@ -200,6 +200,7 @@ void main() {
     }
     // Not out yet.
     expect(find.text('Zero-Trust Authenticator'), findsNothing);
+    expect(find.text('Zero-Trust Doctor'), findsNothing);
     await tester.tap(find.text('Zero-Trust Contacts'));
     expect(opened.single.toString(),
         'https://play.google.com/store/apps/details?id=dev.sagron.zerotrustcontacts');
