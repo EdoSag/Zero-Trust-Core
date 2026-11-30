@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 11+ only shows an app the apps it names or the requests it
+         asks about. ZT Assist needs to see which Zero-Trust apps take
+         actions; an app needs to see ZT Assist to know who is asking. No
+         permission is asked for: nothing leaves the phone. -->
+    <queries>
+        <package android:name="dev.sagron.zerotrustassist" />
+        <intent>
+            <action android:name="bz.zerotrust.action.RUN" />
+        </intent>
+    </queries>
+</manifest>
