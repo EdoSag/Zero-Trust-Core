@@ -46,6 +46,7 @@ const suiteAppIds = {
   'assist',
   'privacy',
   'messages',
+  'wallet',
 };
 
 /// Checks that need no device and no network: what went wrong in past

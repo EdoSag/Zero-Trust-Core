@@ -3,6 +3,15 @@
 Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
 an app must change.
 
+## Unreleased
+
+Nothing for apps to change.
+
+- ZT Wallet joins the suite list (`ZtSuite.wallet`, app id `wallet`,
+  `dev.sagron.zerotrustwallet`, gold accent), after ZT Authenticator and not
+  offered in "Other Zero-Trust apps" until it is released. Its data is part
+  of a full backup. The release checks know its keys.
+
 ## 1.1.0
 
 Nothing for apps to change: move to `ref: v1.1.0` like to 1.0.1. The new

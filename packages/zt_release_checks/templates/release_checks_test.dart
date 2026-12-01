@@ -9,8 +9,8 @@
 // and checked independently with Python (hashlib, hmac, cryptography). The
 // mail and keyboard values (2026-11-21), the authenticator values
 // (2026-11-22), the assist values (2026-11-26), the privacy values
-// (2026-11-27) and the messages values (2026-11-29) went the other way
-// round:
+// (2026-11-27), the messages values (2026-11-29) and the wallet values
+// (2026-12-01) went the other way round:
 // made with
 // Python, after the same script reproduced the values of the apps before
 // them, and checked by core 0.13 here. If one
@@ -53,6 +53,7 @@ const _suite = [
   'assist',
   'privacy',
   'messages',
+  'wallet',
 ];
 
 /// App key and signing public key for DEK = 00 01 .. 1f.
@@ -136,6 +137,10 @@ const _appKeys = {
   'messages': (
     '99ea7985b182edc4aca8b2a7a5810090676e13b1ca527ecb881727c34523fbc9',
     'f9d2400e27fad2bc521bdb2e953fe678fd0757ce25a51d023fd5afe544a24586',
+  ),
+  'wallet': (
+    '720100f8ad6d5134cc837777c1c4640020afc9f109de274a67a716ef17bf015f',
+    '8a01c0b7ae3017e51da01b4fd307f8b76b3a4d391d9db8cffa7b64ff864ef9e4',
   ),
 };
 
@@ -221,6 +226,10 @@ const _syncedItems = {
   'messages': (
     'yA+V2j54LLpcb2gx7vrkqiY5FfHmEhvSGbe633dyIW0WGyiCpf3en/7y0j9bFiiXD8+jR+ES9YsJ9Lb4ITZWjbj1',
     'wTAu/Bf9sLwV3OkpshLXI1Zu/9rjAPV8Fv6Q8NDtxi0Ga0YVCKodBGXNeG7CwXATHvmYL634FNXlxk84G7BFAA==',
+  ),
+  'wallet': (
+    '5PE1oYMJSS8UK74Fq5flICBXsOoFixzlxTXPjs4o23UiSM4q0GdEV7yIpLJlb3/9QM5KdRwekBBqUGhhTR2MFsRk',
+    'Mq9JaoBErNqhnr+SDAQX88w3OPGPNxZYhPdse253dO2Zm/z1HFiDBWnrM5zWug54++2YnlEXoaHRP8N7AJ/uDg==',
   ),
 };
 

@@ -418,6 +418,7 @@ class ZtSettingsPage extends ConsumerWidget {
       'meds' => l.taglineMeds,
       'keyboard' => l.taglineKeyboard,
       'authenticator' => l.taglineAuthenticator,
+      'wallet' => l.taglineWallet,
       'assist' => l.taglineAssist,
       'privacy' => l.taglinePrivacy,
       'doctor' => l.taglineDoctor,

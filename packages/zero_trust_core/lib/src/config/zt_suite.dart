@@ -209,6 +209,16 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const wallet = ZtSuiteApp(
+    appId: 'wallet',
+    name: 'Wallet',
+    tagline: 'Your cards and documents, encrypted',
+    icon: Icons.account_balance_wallet_outlined,
+    accent: Color(0xFFCA8A04), // gold
+    androidPackage: 'dev.sagron.zerotrustwallet',
+    available: false, // not out yet
+  );
+
   static const assist = ZtSuiteApp(
     appId: 'assist',
     name: 'Assist',
@@ -270,6 +280,7 @@ abstract final class ZtSuite {
     meds,
     keyboard,
     authenticator,
+    wallet,
     assist,
     privacy,
     doctor,

@@ -19,10 +19,21 @@ void main() {
     expect(ZtSuite.apps.where((a) => !a.available), [
       ZtSuite.messages,
       ZtSuite.authenticator,
+      ZtSuite.wallet,
       ZtSuite.assist,
       ZtSuite.privacy,
       ZtSuite.doctor
     ]);
+  });
+
+  test('ZT Wallet is listed but not offered yet', () {
+    expect(ZtSuite.byId('wallet'), same(ZtSuite.wallet));
+    expect(
+        ZtSuite.byPackage('dev.sagron.zerotrustwallet'), same(ZtSuite.wallet));
+    expect(ZtSuite.wallet.available, isFalse);
+    expect(ZtSuite.wallet.hasAccount, isTrue);
+    // Its cards and documents are part of a full backup.
+    expect(ZtBackup.apps, contains('wallet'));
   });
 
   test('ZT Assist is listed but not offered yet', () {
