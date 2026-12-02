@@ -916,5 +916,12 @@
   "keepCopyBody": "You can keep using this app after signing out, with a copy of your data on this device. The copy is not synced. Your account keeps everything, and signing in again brings the two together.",
   "keepCopyAndSignOut": "Keep a copy and sign out",
   "keepingACopy": "Copying your data to this device",
-  "keepCopyFailed": "Couldn't copy everything to this device, so you are still signed in. Check your connection and try again."
+  "keepCopyFailed": "Couldn't copy everything to this device, so you are still signed in. Check your connection and try again.",
+  "backUpThisApp": "Back up this app",
+  "backUpThisAppSubtitle": "One encrypted file with this app's data. Keep it somewhere safe: nothing else holds a copy.",
+  "restoreIntoThisApp": "Into this app, on this device. Newer changes are kept.",
+  "localBackupPasswordExplained": "The backup file is encrypted with this password. You need it to restore, and nobody can recover it for you.",
+  "backupHasNothingForThisApp": "This backup has nothing for this app.",
+  "lastBackedUp": "Last backup: {date}. Nothing else holds a copy.",
+  "@lastBackedUp": {"placeholders": {"date": {"type": "String"}}}
 }

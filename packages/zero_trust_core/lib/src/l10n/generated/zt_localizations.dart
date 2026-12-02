@@ -2533,6 +2533,42 @@ abstract class ZtLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t copy everything to this device, so you are still signed in. Check your connection and try again.'**
   String get keepCopyFailed;
+
+  /// No description provided for @backUpThisApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up this app'**
+  String get backUpThisApp;
+
+  /// No description provided for @backUpThisAppSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One encrypted file with this app\'s data. Keep it somewhere safe: nothing else holds a copy.'**
+  String get backUpThisAppSubtitle;
+
+  /// No description provided for @restoreIntoThisApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Into this app, on this device. Newer changes are kept.'**
+  String get restoreIntoThisApp;
+
+  /// No description provided for @localBackupPasswordExplained.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup file is encrypted with this password. You need it to restore, and nobody can recover it for you.'**
+  String get localBackupPasswordExplained;
+
+  /// No description provided for @backupHasNothingForThisApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup has nothing for this app.'**
+  String get backupHasNothingForThisApp;
+
+  /// No description provided for @lastBackedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup: {date}. Nothing else holds a copy.'**
+  String lastBackedUp(String date);
 }
 
 class _ZtLocalizationsDelegate extends LocalizationsDelegate<ZtLocalizations> {

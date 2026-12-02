@@ -76,8 +76,16 @@ Upgrade notes:
   `LocalDataMover.toDevice`); the account keeps everything. If the copy
   fails (a file can't be fetched, for example) the half-made copy is
   removed and nobody is signed out. Nothing for apps to do.
-- Not in this release: encrypted backup files for local data. Until then
-  "Export my data" is the way to keep a copy.
+- Data kept without an account can be backed up to a file: the local
+  settings section shows "Back up this app" and "Restore from a backup"
+  (the same `ZtBackupTiles`, so only in apps that give
+  `ztBackupFilesProvider`). The file holds this app's items and files,
+  sealed with a backup password, in the same `.ztbackup` format as the
+  account's full backup (`ZtBackup.createLocal`, `ZtBackup.restoreLocal`):
+  it restores into a local vault or into an account, and an account backup
+  restores this app's part into a local vault. Newer changes on the device
+  are kept. The row shows when the last backup was made. After a restore
+  `ztSyncEngineProvider` is rebuilt, so screens built on it load again.
 
 ## 1.2.0
 

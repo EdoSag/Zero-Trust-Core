@@ -77,6 +77,10 @@ class WantsSignIn extends Notifier<bool> {
 final ztWantsSignInProvider =
     NotifierProvider<WantsSignIn, bool>(WantsSignIn.new);
 
+/// The preference holding when data kept on this device only was last backed
+/// up to a file (ISO time; empty for none).
+const ztLastLocalBackupPref = 'local_backup_at';
+
 /// Whether an account was ever unlocked in this install. Decides which
 /// choice the first screen leads with.
 class HadAccount {
@@ -263,6 +267,12 @@ Future<UnlockResult> ztCreateLocalVault(WidgetRef ref,
     // No folder to look in (tests): nothing is in the way either.
   }
   final result = await vault.create(passcode: passcode);
+  try {
+    // New data: no backup of it exists yet.
+    await ref.read(ztPreferencesStoreProvider).write(ztLastLocalBackupPref, '');
+  } on Object {
+    // Only a line of text in settings.
+  }
   ref.invalidate(ztLocalVaultExistsProvider);
   return result;
 }

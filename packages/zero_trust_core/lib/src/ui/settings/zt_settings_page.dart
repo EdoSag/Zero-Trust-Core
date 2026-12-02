@@ -208,6 +208,7 @@ class ZtSettingsPage extends ConsumerWidget {
               leading: const Icon(Icons.info_outline),
               subtitle: Text(ZtL10n.of(context).localNoCopyElsewhere),
             ),
+            const ZtBackupTiles(),
             _Header(ZtL10n.of(context).security),
             ListTile(
               leading: const Icon(Icons.lock_clock_outlined),
