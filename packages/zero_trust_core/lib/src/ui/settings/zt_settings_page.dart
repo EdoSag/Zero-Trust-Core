@@ -33,6 +33,8 @@ import '../../platform/zt_capabilities.dart';
 import '../../platform/zt_platform.dart';
 import '../../sync/zt_local_store.dart';
 import '../auth/zt_recovery_key_screen.dart';
+import '../../account/local_vault_providers.dart';
+import 'zt_local_vault_tiles.dart';
 import 'zt_plan_tile.dart';
 import 'zt_storage_tile.dart';
 import 'zt_sync_status_tile.dart';
@@ -160,8 +162,11 @@ class ZtSettingsPage extends ConsumerWidget {
     final caps = ref.watch(ztCapabilitiesProvider);
     final theme = Theme.of(context);
     // An app that works without an account, and nobody is signed in.
-    final signedOut = accountOptional && account.currentEmail == null;
-    final fullBackup = !signedOut && ref.watch(ztBackupFilesProvider) != null;
+    // The open data is kept on this device only, with no account.
+    final local = ref.watch(ztLocalVaultOpenProvider);
+    final signedOut = !local && accountOptional && account.currentEmail == null;
+    final fullBackup =
+        !signedOut && !local && ref.watch(ztBackupFilesProvider) != null;
 
     return Scaffold(
       appBar: AppBar(title: Text(ZtL10n.of(context).settings)),
@@ -177,7 +182,64 @@ class ZtSettingsPage extends ConsumerWidget {
               onTap: onSignIn,
             ),
           ],
-          if (!signedOut) ...[
+          if (local) ...[
+            _Header(ZtL10n.of(context).account),
+            ListTile(
+              leading: const Icon(Icons.phonelink_lock_outlined),
+              title: Text(ZtL10n.of(context).onThisDeviceOnly),
+              subtitle: Text(ZtL10n.of(context).onThisDeviceOnlySubtitle),
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_circle_outlined),
+              title: Text(ZtL10n.of(context).signInToSync),
+              subtitle: Text(ZtL10n.of(context).signInToSyncSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onSignIn ??
+                  () {
+                    // Locks the data on this device; `ZtAccountGate` then
+                    // shows sign-in.
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                    ref.read(ztWantsSignInProvider.notifier).ask();
+                  },
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              subtitle: Text(ZtL10n.of(context).localNoCopyElsewhere),
+            ),
+            _Header(ZtL10n.of(context).security),
+            ListTile(
+              leading: const Icon(Icons.lock_clock_outlined),
+              title: Text(ZtL10n.of(context).autoLock),
+              subtitle: Text(_autoLockLabel(autoLock)),
+              onTap: () =>
+                  _pickAutoLock(context, ref, autoLock, false, local: true),
+            ),
+            const ZtLocalLockTiles(),
+            ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(ZtL10n.of(context).lockNow),
+              onTap: () => ref.read(vaultControllerProvider.notifier).lock(),
+            ),
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(ZtL10n.of(context).howYourDataIsProtected),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(ZtL10n.of(context).howYourDataIsProtected),
+                  content: SingleChildScrollView(
+                      child: Text(ZtL10n.of(context).localDataProtection)),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: Text(ZtL10n.of(context).ok)),
+                  ],
+                ),
+              ),
+            ),
+            const ZtCrashReportsTile(),
+          ],
+          if (!signedOut && !local) ...[
             _Header(ZtL10n.of(context).account),
             ListTile(
               leading: const Icon(Icons.account_circle_outlined),
@@ -380,7 +442,7 @@ class ZtSettingsPage extends ConsumerWidget {
                   onTap: () => onOpenUrl!(app.storeUrl(config.channel)),
                 ),
           ],
-          if (!signedOut) ...[
+          if (!signedOut && !local) ...[
             _Header(ZtL10n.of(context).dangerZone),
             ListTile(
               leading: Icon(Icons.delete_forever_outlined,
@@ -447,13 +509,20 @@ class ZtSettingsPage extends ConsumerWidget {
   /// The Auto-lock picker. The timed choices and "Never" work as they
   /// always have; "Never, even after closing the app" is an extra choice
   /// that only phones with a screen lock offer (see `SessionKeyStore`).
-  Future<void> _pickAutoLock(BuildContext context, WidgetRef ref,
-      Duration? current, bool stayUnlocked) async {
+  ///
+  /// With [local] (data kept on this device only) that extra choice isn't
+  /// offered: the key already lives in the phone's key store, and what
+  /// guards it is the phone's screen lock or the app's passcode.
+  Future<void> _pickAutoLock(
+      BuildContext context, WidgetRef ref, Duration? current, bool stayUnlocked,
+      {bool local = false}) async {
     final account = ref.read(accountServiceProvider);
     // Browsers have their own switch for it, "Remember on this browser".
-    final offerStay = !ref.read(ztCapabilitiesProvider).browserSession &&
+    final offerStay = !local &&
+        !ref.read(ztCapabilitiesProvider).browserSession &&
         (SecureBiometricKeyStore.platformSupported || stayUnlocked);
-    final canStay = stayUnlocked || await account.stayUnlockedAvailable();
+    final canStay =
+        !local && (stayUnlocked || await account.stayUnlockedAvailable());
     if (!context.mounted) return;
     final choices = {...AutoLockController.choices, current}.toList();
     // The stay-open choice is `(null, true)`; every other is `(d, false)`.
@@ -492,7 +561,7 @@ class ZtSettingsPage extends ConsumerWidget {
       if (!stayUnlocked) await _turnOnStayUnlocked(context, ref);
       return;
     }
-    if (stayUnlocked) {
+    if (stayUnlocked && !local) {
       await ref.read(ztStayUnlockedProvider.notifier).set(false);
       await account.forgetSession();
     }

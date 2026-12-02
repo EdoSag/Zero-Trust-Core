@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'account/account_service.dart';
 import 'account/biometric_key_store.dart';
 import 'account/key_cache.dart';
+import 'account/local_vault.dart';
 import 'account/platform_session_key_store.dart';
 import 'account/supabase_account_backend.dart';
 import 'config/zt_app_config.dart';
@@ -19,6 +20,19 @@ final accountServiceProvider = Provider<AccountService>(
       promptTitle: 'Unlock ${ref.watch(ztAppConfigProvider).displayName}',
     ),
     sessionKeys: ztPlatformSessionKeyStore(),
+  ),
+);
+
+/// The vault of data kept on this device only, with no account (see
+/// [LocalVault]): its key sits in the phone's key store, or, on a desktop
+/// with no keyring, sealed under a passcode in a file next to the data.
+/// Tests override it with in-memory stores.
+final ztLocalVaultProvider = Provider<LocalVault>(
+  (ref) => LocalVault(
+    keyStore: const SecureLocalVaultKeyStore(),
+    fallback: FileLocalVaultKeyStore(
+        ref.watch(ztAppConfigProvider.select((c) => c.dataAppId))),
+    deviceAuth: PlatformLocalDeviceAuth(),
   ),
 );
 

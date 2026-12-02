@@ -1389,4 +1389,147 @@ class ZtLocalizationsEn extends ZtLocalizations {
 
   @override
   String get tapToCheckForUpdates => 'Tap to check now.';
+
+  @override
+  String get useWithoutAccount => 'Use without an account';
+
+  @override
+  String get useWithoutAccountNote =>
+      'Your data stays on this device, encrypted. You can sign in later to back up and sync.';
+
+  @override
+  String get orUseYourAccount => 'Or use your Zero-Trust account';
+
+  @override
+  String get keepUsingWithoutAccount => 'Keep using without an account';
+
+  @override
+  String get passcode => 'Passcode';
+
+  @override
+  String get onThisDeviceOnly => 'On this device only';
+
+  @override
+  String get onThisDeviceOnlySubtitle =>
+      'No account. Nothing leaves this device.';
+
+  @override
+  String get signInToSync => 'Sign in to back up and sync';
+
+  @override
+  String get signInToSyncSubtitle =>
+      'The data on this device moves into your account';
+
+  @override
+  String get localNoCopyElsewhere =>
+      'There is no other copy of this data. Export it from time to time, or sign in to back it up.';
+
+  @override
+  String get appPasscode => 'App passcode';
+
+  @override
+  String get appPasscodeOff => 'Off. The device\'s screen lock opens the app.';
+
+  @override
+  String get appPasscodeOn => 'On. Asked every time the app unlocks.';
+
+  @override
+  String get setPasscode => 'Set a passcode';
+
+  @override
+  String get changePasscode => 'Change passcode';
+
+  @override
+  String get removePasscode => 'Remove passcode';
+
+  @override
+  String get newPasscode => 'New passcode';
+
+  @override
+  String get confirmPasscode => 'Confirm passcode';
+
+  @override
+  String passcodeTooShort(int count) {
+    return 'Use at least $count characters.';
+  }
+
+  @override
+  String get passcodesDontMatch => 'The passcodes don\'t match.';
+
+  @override
+  String get passcodeForgetWarning =>
+      'If you forget this passcode, the data on this device can\'t be opened. There is no reset.';
+
+  @override
+  String get passcodeSet => 'Passcode set.';
+
+  @override
+  String get passcodeRemoved => 'Passcode removed.';
+
+  @override
+  String get confirmItsYou => 'Confirm it\'s you';
+
+  @override
+  String get confirmToChangePasscode =>
+      'Confirm it\'s you to change how this app locks.';
+
+  @override
+  String get errWrongPasscode => 'Wrong passcode.';
+
+  @override
+  String get errLocalKeyLost =>
+      'The key for the data on this device is gone, so that data can\'t be opened. This can happen when the device\'s key store is reset.';
+
+  @override
+  String get errNeedsAccount => 'This needs an account. Sign in to use it.';
+
+  @override
+  String get noScreenLock => 'No screen lock';
+
+  @override
+  String get noScreenLockWarning =>
+      'Anyone holding this device can open the app. Set a screen lock on the device, or an app passcode.';
+
+  @override
+  String get unlockToOpenYourData => 'Unlock to open your data';
+
+  @override
+  String get choosePasscodeTitle => 'Choose a passcode';
+
+  @override
+  String get choosePasscodeNoKeyStore =>
+      'This device has no key store to protect your data, so the app needs a passcode. It is asked every time the app unlocks.';
+
+  @override
+  String get moveToAccountTitle => 'Move your data into your account?';
+
+  @override
+  String get moveToAccountBody =>
+      'The data kept on this device is added to your account, encrypted, and synced to your other devices. Nothing in your account is replaced.';
+
+  @override
+  String get moveItNow => 'Move it now';
+
+  @override
+  String get movingYourData => 'Moving your data';
+
+  @override
+  String movedIntoAccount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items moved into your account.',
+      one: '1 item moved into your account.',
+      zero: 'Nothing needed moving.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moveFailed =>
+      'Couldn\'t move your data. Nothing was lost. It will be offered again next time.';
+
+  @override
+  String get localDataProtection =>
+      'You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in.';
 }

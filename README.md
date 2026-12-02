@@ -108,6 +108,39 @@ The app's own strings go in its own `lib/l10n/app_en.arb` and `app_he.arb`
 `TextDirection.ltr` fields. Loading a language also sets
 `Intl.defaultLocale`, so `DateFormat` and `NumberFormat` follow it.
 
+### Without an account (local vault)
+
+An app can let people use it with no account at all. The data then lives
+only on the device, in the same encrypted store format, under a key that
+is made on the device and kept in its key store:
+
+```dart
+home: ZtAccountGate(
+  emailRedirectTo: EmailLinks.confirmed,
+  passwordResetRedirectTo: EmailLinks.passwordReset,
+  home: (_) => const NotesHome(),
+),
+```
+
+`ZtAccountGate` shows "Use without an account" on the first screen, unlocks
+a local vault with the device's screen lock (or the app passcode set in
+Settings), and, when someone signs in later, offers to move the data on
+the device into the account. An app that can't work without an account
+passes `allowLocal: false`.
+
+- The key is random, per app and per device (`LocalVault`). It is never
+  uploaded, synced, or derived from something typed. Without a key store
+  (Linux with no keyring) it is sealed under a passcode instead.
+- A local vault never talks to a server: sync, attachments and sharing get
+  backends that throw `LocalOnlyVault`.
+- Whose data is open: `ztVaultOwnerProvider` (`local` or the user id).
+  `ztLocalVaultOpenProvider` is true for a local vault; hide what needs an
+  account while it is.
+- There is no recovery: losing the device, or its key store, loses the
+  data unless it was exported or moved into an account. Settings says so.
+- Apps with key-derived item ids, or that want to merge on a clash,
+  override `ztLocalMoveProvider`.
+
 ### Unlock: offline and biometrics
 
 `ZtUnlockScreen` works offline: `AccountService.unlock` keeps the device's

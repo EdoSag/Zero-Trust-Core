@@ -9,6 +9,7 @@ import '../../account/account_handoff.dart';
 import '../../account/account_lifecycle.dart';
 import '../../account/account_service.dart';
 import '../../account/biometric_key_store.dart';
+import '../../account/local_vault.dart';
 import '../../account/password_check.dart';
 import '../../attachments/attachment_backend.dart';
 import '../../attachments/zt_attachments.dart';
@@ -33,6 +34,10 @@ String ztErrorMessage(Object error) {
     EmailNotConfirmed() => l.errEmailNotConfirmed,
     EmailConfirmationSent(:final email) => l.errConfirmationSent(email),
     KeyMismatch() => l.errKeyMismatch,
+    WrongPasscode() => l.errWrongPasscode,
+    LocalVaultKeyLost() => l.errLocalKeyLost,
+    LocalVaultNeedsPasscode() => l.choosePasscodeNoKeyStore,
+    LocalOnlyVault() => l.errNeedsAccount,
     EmailInUse() => l.errEmailInUse,
     EmailChangeCodeWrong() => l.errEmailCodeWrong,
     EmailChangeExpired() => l.errEmailCodeExpired,

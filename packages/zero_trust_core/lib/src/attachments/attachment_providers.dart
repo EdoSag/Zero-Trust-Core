@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/zt_app_config.dart';
-import '../core_providers.dart';
+import '../account/local_vault.dart';
 import '../sync/sync_providers.dart';
 import '../vault/vault_controller.dart';
 import 'attachment_backend.dart';
@@ -12,6 +12,25 @@ import 'zt_attachments.dart';
 
 final ztAttachmentBackendProvider =
     Provider<AttachmentBackend>((ref) => SupabaseAttachmentBackend());
+
+/// [AttachmentBackend] for data that stays on this device (a local vault):
+/// nothing is uploaded or downloaded. Files stay in the device's cache,
+/// marked as waiting, and are uploaded if the user later moves the data
+/// into an account.
+class LocalOnlyAttachmentBackend implements AttachmentBackend {
+  const LocalOnlyAttachmentBackend();
+
+  @override
+  Future<void> upload(String path, Uint8List bytes) =>
+      throw const LocalOnlyVault();
+
+  @override
+  Future<Uint8List> download(String path) => throw AttachmentNotFound(path);
+
+  /// Nothing was ever uploaded, so there is nothing to remove.
+  @override
+  Future<void> remove(List<String> paths) async {}
+}
 
 /// Changes on every unlock and lock: each unlock holds a new key buffer, so
 /// even a lock and unlock with nothing in between counts as a change. The
@@ -28,7 +47,7 @@ final _unlockedProvider = Provider<Object?>((ref) => ref.watch(
 final ztAttachmentCacheProvider = FutureProvider<AttachmentCache>((ref) async {
   if (ref.watch(_unlockedProvider) == null) throw const VaultIsLocked();
   final appId = ref.watch(ztAppConfigProvider.select((c) => c.dataAppId));
-  final userId = ref.watch(accountServiceProvider).currentUserId;
+  final userId = ref.watch(ztVaultOwnerProvider);
   if (userId == null) throw StateError('Not signed in');
   // The web has no folders: the sealed files and the waiting uploads and
   // deletes go into a database in the browser's IndexedDB instead.
@@ -47,12 +66,14 @@ final ztAttachmentCacheProvider = FutureProvider<AttachmentCache>((ref) async {
 final ztAttachmentsProvider = FutureProvider<ZtAttachments>((ref) async {
   if (ref.watch(_unlockedProvider) == null) throw const VaultIsLocked();
   final appId = ref.watch(ztAppConfigProvider.select((c) => c.dataAppId));
-  final userId = ref.watch(accountServiceProvider).currentUserId;
+  final userId = ref.watch(ztVaultOwnerProvider);
   if (userId == null) throw StateError('Not signed in');
   final attachments = ZtAttachments(
     appId: appId,
     userId: userId,
-    backend: ref.watch(ztAttachmentBackendProvider),
+    backend: userId == ztLocalOwnerId
+        ? const LocalOnlyAttachmentBackend()
+        : ref.watch(ztAttachmentBackendProvider),
     cache: await ref.watch(ztAttachmentCacheProvider.future),
   );
   ref.listen(ztSyncControllerProvider.select((s) => s.lastSyncedAt),

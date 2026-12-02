@@ -1,0 +1,368 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
+
+import 'support/fake_backend.dart';
+import 'support/fake_sync_backend.dart';
+
+const email = 'edo@example.com';
+const password = 'correct horse battery';
+
+void main() {
+  WidgetController.hitTestWarningShouldBeFatal = true;
+  late FakeBackend backend;
+  late AccountService account;
+  late InMemoryPreferencesStore prefs;
+  late InMemoryLocalVaultKeyStore keys;
+  late InMemoryLocalVaultKeyStore keyFile;
+  late InMemoryLocalDeviceAuth deviceAuth;
+  late Map<String, InMemoryItemStore> stores;
+  late FakeSyncBackend server;
+  late bool erased;
+
+  setUp(() {
+    backend = FakeBackend();
+    account = AccountService(backend, params: fast, legacyParams: fast);
+    prefs = InMemoryPreferencesStore();
+    keys = InMemoryLocalVaultKeyStore();
+    keyFile = InMemoryLocalVaultKeyStore();
+    deviceAuth = InMemoryLocalDeviceAuth(available: false);
+    stores = {};
+    server = FakeSyncBackend()..serverNow = () => DateTime.now().toUtc();
+    erased = false;
+  });
+
+  /// A fresh launch of the app on the same device: new widgets and
+  /// providers, the same key store, preferences and stores.
+  Widget app({
+    bool allowLocal = true,
+    Widget? home,
+    Future<void> Function(UnlockResult)? beforeOpen,
+  }) =>
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          accountServiceProvider.overrideWithValue(account),
+          ztPreferencesStoreProvider.overrideWithValue(prefs),
+          ztAppConfigProvider.overrideWithValue(
+            const ZtAppConfig(appId: 'notes', displayName: 'Zero-Trust Notes'),
+          ),
+          ztLocalVaultProvider.overrideWithValue(LocalVault(
+              keyStore: keys,
+              fallback: keyFile,
+              deviceAuth: deviceAuth,
+              params: fast)),
+          ztSyncBackendProvider.overrideWithValue(server),
+          ztDeviceIdStoreProvider.overrideWithValue(InMemoryDeviceIdStore()),
+          ztLocalStoreProvider.overrideWith((ref) async {
+            final owner = ref.watch(ztVaultOwnerProvider);
+            if (owner == null) throw const VaultIsLocked();
+            return stores.putIfAbsent(owner, InMemoryItemStore.new);
+          }),
+          ztLocalMoveSourceProvider
+              .overrideWithValue((Uint8List dek) async => LocalMoveSource(
+                    store: stores.putIfAbsent(
+                        ztLocalOwnerId, InMemoryItemStore.new),
+                    files: null,
+                    close: () async {},
+                    erase: () async {
+                      stores.remove(ztLocalOwnerId);
+                      erased = true;
+                    },
+                  )),
+        ],
+        child: MaterialApp(
+          theme: ZtTheme.light(),
+          home: ZtAccountGate(
+            allowLocal: allowLocal,
+            beforeOpen: beforeOpen,
+            passwordResetRedirectTo: 'app://reset',
+            home: (_) => home ?? const Scaffold(body: Text('HOME')),
+          ),
+        ),
+      );
+
+  /// The crypto runs on real timers; let it finish, then rebuild.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  VaultState vaultOf(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(ZtAccountGate)))
+          .read(vaultControllerProvider);
+
+  testWidgets('first launch leads with "Use without an account" and opens',
+      (tester) async {
+    await tester.pumpWidget(app());
+    await settle(tester);
+
+    expect(find.widgetWithText(FilledButton, 'Use without an account'),
+        findsOneWidget);
+    expect(find.text('Email'), findsNothing,
+        reason: 'the account form is one tap away');
+    expect(find.widgetWithText(OutlinedButton, 'Sign in or create an account'),
+        findsOneWidget);
+
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(find.text('HOME'), findsOneWidget);
+    expect((vaultOf(tester) as VaultUnlocked).local, isTrue);
+    expect(keys.value, isNotNull);
+    expect(backend.signIns, 0);
+    expect(backend.passwordsSeenByServer, isEmpty);
+
+    // Next launch: no screen lock and no passcode, so it opens by itself.
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    expect((vaultOf(tester) as VaultUnlocked).local, isTrue);
+  });
+
+  testWidgets('with a screen lock the device is asked before the data opens',
+      (tester) async {
+    deviceAuth
+      ..available = true
+      ..passes = false;
+    await tester.runAsync(() => LocalVault(keyStore: keys, params: fast)
+        .create()
+        .then((r) => r.dek.fillRange(0, 32, 0)));
+
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(deviceAuth.prompts, 1);
+    expect(find.text('HOME'), findsNothing);
+    expect(find.text('Zero-Trust Notes is locked'), findsOneWidget);
+    expect(vaultOf(tester), isA<VaultLocked>());
+
+    deviceAuth.passes = true;
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+  });
+
+  testWidgets('an app passcode is asked on every unlock', (tester) async {
+    await tester.runAsync(() => LocalVault(keyStore: keys, params: fast)
+        .create(passcode: '2468')
+        .then((r) => r.dek.fillRange(0, 32, 0)));
+
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(find.text('HOME'), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Passcode'), '1111');
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await settle(tester);
+    expect(find.text('Wrong passcode.'), findsOneWidget);
+    expect(find.text('HOME'), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Passcode'), '2468');
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+  });
+
+  testWidgets('a device with no key store asks for a passcode first',
+      (tester) async {
+    keys.available = false;
+    await tester.pumpWidget(app());
+    await settle(tester);
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(find.text('Choose a passcode'), findsOneWidget);
+    expect(find.text('HOME'), findsNothing);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'New passcode'), '2468');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Confirm passcode'), '2468');
+    await tester.tap(find.widgetWithText(FilledButton, 'Set a passcode'));
+    await settle(tester);
+
+    expect(find.text('HOME'), findsOneWidget);
+    expect(keyFile.value, isNotNull);
+    expect(keyFile.value, isNot(contains('"dek"')));
+  });
+
+  testWidgets('a device that had an account leads with sign-in',
+      (tester) async {
+    prefs.values['had_account'] = 'true';
+    await tester.pumpWidget(app());
+    await settle(tester);
+
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Use without an account'),
+        findsOneWidget);
+  });
+
+  testWidgets('an account-only app never offers it', (tester) async {
+    await tester.pumpWidget(app(allowLocal: false));
+    await settle(tester);
+
+    expect(find.text('Use without an account'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
+
+  testWidgets('beforeOpen sees the key, and which kind it is, before the app',
+      (tester) async {
+    final seen = <bool>[];
+    await tester.pumpWidget(app(beforeOpen: (result) async {
+      expect(result.dek.any((b) => b != 0), isTrue);
+      seen.add(result.local);
+    }));
+    await settle(tester);
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(seen, [true]);
+    expect(find.text('HOME'), findsOneWidget);
+  });
+
+  testWidgets('account users are routed as before', (tester) async {
+    await tester.runAsync(() async {
+      final r = await account.signUp(email: email, password: password);
+      r.dek.fillRange(0, r.dek.length, 0);
+    });
+    await tester.pumpWidget(app());
+    await settle(tester);
+
+    // Signed in, cold start: unlock with the password.
+    expect(find.text('Zero-Trust Notes is locked'), findsOneWidget);
+    expect(find.text(email), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Password'), password);
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await settle(tester);
+
+    expect(find.text('HOME'), findsOneWidget);
+    expect((vaultOf(tester) as VaultUnlocked).local, isFalse);
+    expect(prefs.values['had_account'], 'true');
+    expect(keys.value, isNull, reason: 'no local vault was made');
+  });
+
+  testWidgets('signing in later moves the data on the device into the account',
+      (tester) async {
+    await tester.runAsync(() async {
+      final r = await account.signUp(email: email, password: password);
+      r.dek.fillRange(0, r.dek.length, 0);
+      await account.signOut();
+      final local = await LocalVault(keyStore: keys, params: fast).create();
+      local.dek.fillRange(0, 32, 0);
+    });
+    stores[ztLocalOwnerId] = InMemoryItemStore()
+      ..put(LocalItem(
+          itemId: 'a',
+          updatedAt: DateTime.utc(2026, 11, 1),
+          json: const {'title': 'Written offline'},
+          dirty: true));
+
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+
+    // Settings, "Sign in to back up and sync".
+    ProviderScope.containerOf(tester.element(find.byType(ZtAccountGate)))
+        .read(ztWantsSignInProvider.notifier)
+        .ask();
+    await settle(tester);
+    expect(find.text('Keep using without an account'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), email);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Password'), password);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await settle(tester);
+
+    expect(find.text('Move your data into your account?'), findsOneWidget);
+    expect(erased, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'Move it now'));
+    await settle(tester);
+
+    expect(find.text('1 item moved into your account.'), findsOneWidget);
+    expect((await stores[backend.currentUserId]!.get('a'))!.json,
+        {'title': 'Written offline'});
+    expect(erased, isTrue);
+    expect(keys.value, isNull, reason: 'the local key is gone last');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    expect((vaultOf(tester) as VaultUnlocked).local, isFalse);
+  });
+
+  testWidgets('"Not now" keeps the data on the device untouched',
+      (tester) async {
+    await tester.runAsync(() async {
+      final r = await account.signUp(email: email, password: password);
+      r.dek.fillRange(0, r.dek.length, 0);
+      final local = await LocalVault(keyStore: keys, params: fast).create();
+      local.dek.fillRange(0, 32, 0);
+    });
+    stores[ztLocalOwnerId] = InMemoryItemStore();
+
+    await tester.pumpWidget(app());
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Password'), password);
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await settle(tester);
+
+    expect(find.text('Move your data into your account?'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await settle(tester);
+
+    expect(find.text('HOME'), findsOneWidget);
+    expect(erased, isFalse);
+    expect(keys.value, isNotNull);
+    expect(stores.containsKey(ztLocalOwnerId), isTrue);
+  });
+
+  testWidgets(
+      'settings without an account: local rows only, passcode can be set',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(home: ZtSettingsPage(onSignedOut: () {})));
+    await settle(tester);
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(find.text('On this device only'), findsOneWidget);
+    expect(find.text('Sign in to back up and sync'), findsOneWidget);
+    expect(find.text('No screen lock'), findsOneWidget);
+    for (final accountOnly in [
+      'Sign out',
+      'Change password',
+      'New recovery key',
+      'Delete account',
+    ]) {
+      expect(find.text(accountOnly), findsNothing, reason: accountOnly);
+    }
+
+    await tester.tap(find.text('App passcode'));
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'New passcode'), '2468');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Confirm passcode'), '2468');
+    await tester.tap(find.widgetWithText(FilledButton, 'Set a passcode'));
+    await settle(tester);
+
+    expect(find.text('On. Asked every time the app unlocks.'), findsOneWidget);
+    expect(find.text('No screen lock'), findsNothing);
+    expect(keys.value, isNot(contains('"dek"')));
+  });
+}

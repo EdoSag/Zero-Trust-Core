@@ -9,7 +9,11 @@ import '../l10n/zt_l10n.dart';
 
 /// [AccountBackend] over the shared `zerotrust_apps` Supabase project.
 class SupabaseAccountBackend
-    implements AccountBackend, AccountLifecycleBackend, AccountHandoffBackend {
+    implements
+        AccountBackend,
+        AccountLifecycleBackend,
+        AccountHandoffBackend,
+        AccountSessionEvents {
   SupabaseAccountBackend([SupabaseClient? client])
       : _client = client ?? Supabase.instance.client;
 
@@ -17,6 +21,19 @@ class SupabaseAccountBackend
 
   @override
   String? get currentUserId => _client.auth.currentUser?.id;
+
+  @override
+  Stream<AccountSessionEvent> get sessionEvents =>
+      _client.auth.onAuthStateChange
+          .map((state) => switch (state.event) {
+                AuthChangeEvent.signedIn => AccountSessionEvent.signedIn,
+                AuthChangeEvent.signedOut => AccountSessionEvent.signedOut,
+                AuthChangeEvent.passwordRecovery =>
+                  AccountSessionEvent.passwordRecovery,
+                _ => null,
+              })
+          .where((e) => e != null)
+          .cast<AccountSessionEvent>();
 
   @override
   String? get currentEmail => _client.auth.currentUser?.email;

@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zt_crypto/zt_crypto.dart';
 
+import '../account/account_service.dart';
+import '../account/local_vault.dart';
 import '../config/zt_app_config.dart';
 import '../config/zt_preferences.dart';
 import '../core_providers.dart';
@@ -24,7 +26,16 @@ class VaultLocked extends VaultState {
 
 class VaultUnlocked extends VaultState {
   const VaultUnlocked(
-      {required this.appKey, this.legacyKey, this.identity, this.suiteKey});
+      {required this.appKey,
+      this.legacyKey,
+      this.identity,
+      this.suiteKey,
+      this.local = false});
+
+  /// The data is kept on this device only, with no account (see
+  /// `LocalVault`): the store is the local one, nothing syncs, and sharing
+  /// and the suite notes are off.
+  final bool local;
 
   /// This app's data key, HKDF'd from the DEK. Encrypt all new data with it.
   final Uint8List appKey;
@@ -104,21 +115,37 @@ class VaultController extends Notifier<VaultState> {
   /// Takes ownership of [dek]: derives this app's key, then zeroes [dek].
   /// With [legacyDek] (from `UnlockResult.legacyDek`) a copy is kept as
   /// [VaultUnlocked.legacyKey] so pre-upgrade data stays readable.
-  Future<void> unlock(Uint8List dek, {bool legacyDek = false}) async {
+  ///
+  /// With [local] the key is a `LocalVault`'s (data kept on this device
+  /// only, no account): the app key is derived the same way, but there is
+  /// no sharing identity and no suite key, and nothing is remembered for
+  /// "Never, even after closing the app" (the key already lives in the
+  /// phone's key store).
+  Future<void> unlock(Uint8List dek,
+      {bool legacyDek = false, bool local = false}) async {
     final appKey = await KeyHierarchy.appKey(dek, _config.dataAppId);
-    final identity = await ZtIdentity.fromDek(dek);
-    final suiteKey = await KeyHierarchy.appKey(dek, ztSuiteNotesApp);
-    final legacyKey = legacyDek ? Uint8List.fromList(dek) : null;
-    unawaited(_rememberIfStaying(Uint8List.fromList(dek), legacyDek));
+    final identity = local ? null : await ZtIdentity.fromDek(dek);
+    final suiteKey =
+        local ? null : await KeyHierarchy.appKey(dek, ztSuiteNotesApp);
+    final legacyKey = legacyDek && !local ? Uint8List.fromList(dek) : null;
+    if (!local) {
+      unawaited(_rememberIfStaying(Uint8List.fromList(dek), legacyDek));
+    }
     dek.fillRange(0, dek.length, 0);
     _zero();
     state = VaultUnlocked(
         appKey: appKey,
         legacyKey: legacyKey,
         identity: identity,
-        suiteKey: suiteKey);
+        suiteKey: suiteKey,
+        local: local);
     touch();
   }
+
+  /// [unlock] with what a sign-in, unlock or `LocalVault` call returned,
+  /// whichever kind of vault it is.
+  Future<void> open(UnlockResult result) =>
+      unlock(result.dek, legacyDek: result.legacyDek, local: result.local);
 
   /// Zeroes and drops [VaultUnlocked.legacyKey] once the app no longer needs
   /// it (its legacy import finished), so it isn't kept in memory for the
@@ -130,7 +157,10 @@ class VaultController extends Notifier<VaultState> {
     if (legacy == null) return;
     legacy.fillRange(0, legacy.length, 0);
     state = VaultUnlocked(
-        appKey: s.appKey, identity: s.identity, suiteKey: s.suiteKey);
+        appKey: s.appKey,
+        identity: s.identity,
+        suiteKey: s.suiteKey,
+        local: s.local);
   }
 
   /// Runs [action], which shows system UI over the app (a file or photo
@@ -170,9 +200,13 @@ class VaultController extends Notifier<VaultState> {
   /// the kept key, so the next open asks again ("Lock now" means locked).
   void lock() {
     _timer?.cancel();
+    final wasLocal = switch (state) {
+      VaultUnlocked(:final local) => local,
+      _ => false,
+    };
     _zero();
     state = const VaultLocked();
-    if (ref.read(ztStayUnlockedProvider)) {
+    if (!wasLocal && ref.read(ztStayUnlockedProvider)) {
       unawaited(ref.read(accountServiceProvider).forgetSession());
     }
   }
@@ -206,3 +240,24 @@ class VaultController extends Notifier<VaultState> {
 
 final vaultControllerProvider =
     NotifierProvider<VaultController, VaultState>(VaultController.new);
+
+/// Whose data the unlocked vault holds: [ztLocalOwnerId] for data kept on
+/// this device only, otherwise the signed-in account's user id. Null while
+/// locked, and when the vault is an account's but nobody is signed in.
+///
+/// Stores, attachments and exports are kept per owner, so read the owner
+/// here instead of `accountServiceProvider.currentUserId`.
+final ztVaultOwnerProvider = Provider<String?>((ref) {
+  // The whole state, not a part of it: the account service doesn't notify
+  // when the signed-in user changes, but switching always locks and
+  // unlocks, which lands here.
+  final vault = ref.watch(vaultControllerProvider);
+  if (vault is! VaultUnlocked) return null;
+  if (vault.local) return ztLocalOwnerId;
+  return ref.watch(accountServiceProvider).currentUserId;
+});
+
+/// Whether the unlocked vault is kept on this device only (no account).
+/// False while locked.
+final ztLocalVaultOpenProvider = Provider<bool>((ref) => ref.watch(
+    vaultControllerProvider.select((s) => s is VaultUnlocked && s.local)));
