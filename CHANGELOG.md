@@ -3,10 +3,28 @@
 Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
 an app must change.
 
-## Unreleased
+## 1.2.0
 
-Nothing for apps to change.
+Nothing for apps to change: move to `ref: v1.2.0` like to 1.1.0. Apps
+should move together, so every app's "Other Zero-Trust apps" opens the
+same pages.
 
+- "Other Zero-Trust apps" no longer opens Google Play, where no app is
+  listed yet: each row opens the app's install page on the website
+  (`https://zerotrust.bz/install/#<app id>`, `ZtSuiteApp.installUrl`), with
+  the APK from GitHub releases and its checksum. New
+  `ZtSuiteApp.onPlay` (false for every app today) and
+  `ZtSuiteApp.storeUrl(channel)`: once an app's Play listing is live, set
+  `onPlay: true` and Play builds link to Play again.
+- ZT Messages, ZT Assist, ZT Privacy and ZT Doctor are now offered in
+  "Other Zero-Trust apps" (`available` is true): each has had a GitHub
+  release since 2026-11-30. Still held back: Mail, Authenticator, Wallet.
+- ZT Mail joins the suite list (`ZtSuite.mail`, app id `mail`,
+  `dev.sagron.zerotrustmail`, cyan accent), right after ZT Messages and not
+  offered until it is released. It can now take part in signing in once
+  per phone (the Android package query is added). Its data was already part
+  of a full backup and the release checks already knew its keys. ZT Mail
+  can drop its own `mailSuiteApp` and use `ZtSuite.mail`.
 - ZT Wallet joins the suite list (`ZtSuite.wallet`, app id `wallet`,
   `dev.sagron.zerotrustwallet`, gold accent), after ZT Authenticator and not
   offered in "Other Zero-Trust apps" until it is released. Its data is part

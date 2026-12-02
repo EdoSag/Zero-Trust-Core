@@ -127,8 +127,9 @@ class ZtSettingsPage extends ConsumerWidget {
   /// build may not sell (see [ZtPlanTile]).
   final VoidCallback? onOpenPlans;
 
-  /// Lists the suite's other apps (same account) with a link to each in
-  /// the store, opened through [onOpenUrl]. Hidden without [onOpenUrl].
+  /// Lists the suite's other apps (same account) with a link to each
+  /// ([ZtSuiteApp.storeUrl]: the website's install page until the app is on
+  /// Google Play), opened through [onOpenUrl]. Hidden without [onOpenUrl].
   final bool showOtherApps;
 
   /// Shows "Support the project" (GitHub Sponsors) in About. It appears
@@ -376,7 +377,7 @@ class ZtSettingsPage extends ConsumerWidget {
                           .taglineSameAccount(_tagline(context, app))
                       : _tagline(context, app)),
                   trailing: const Icon(Icons.open_in_new, size: 20),
-                  onTap: () => onOpenUrl!(app.playStoreUrl),
+                  onTap: () => onOpenUrl!(app.storeUrl(config.channel)),
                 ),
           ],
           if (!signedOut) ...[
@@ -419,6 +420,7 @@ class ZtSettingsPage extends ConsumerWidget {
       'keyboard' => l.taglineKeyboard,
       'authenticator' => l.taglineAuthenticator,
       'wallet' => l.taglineWallet,
+      'mail' => l.taglineMail,
       'assist' => l.taglineAssist,
       'privacy' => l.taglinePrivacy,
       'doctor' => l.taglineDoctor,
