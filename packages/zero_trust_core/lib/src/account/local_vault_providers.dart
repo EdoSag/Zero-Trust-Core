@@ -258,6 +258,9 @@ Future<UnlockResult> ztCreateLocalVault(WidgetRef ref,
   if (passcode == null && !await vault.keyStoreAvailable()) {
     throw const LocalVaultNeedsPasscode();
   }
+  // Before anything is touched: an existing vault's data stays where its
+  // key expects it.
+  if (await vault.exists()) throw StateError('A local vault already exists');
   // A store left behind by a key that is gone can't be read by the new
   // key. It is set aside, not deleted.
   try {
