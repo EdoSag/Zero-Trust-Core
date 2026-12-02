@@ -3,6 +3,73 @@
 Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
 an app must change.
 
+## 1.3.0
+
+Apps can now be used with no account. Nothing changes for an app until it
+opts in, and nothing changes for people who use an account: their sign-in,
+keys, stores and sync work exactly as in 1.2.0.
+
+- **Local vault** (`LocalVault`, `ztLocalVaultProvider`): a random 32-byte
+  key made on the device for this app only, kept in the phone's key store
+  (Android Keystore, iOS Keychain "this device only", Linux Secret
+  Service). It never leaves the device and is never derived from anything
+  a person types. Where there is no key store (a Linux desktop or phone
+  with no keyring) the key is sealed under an app passcode in a file next
+  to the data; a bare key is never written to a file.
+- **How it unlocks.** With an app passcode: the passcode, every time.
+  Otherwise the device's own screen lock (PIN, pattern, fingerprint, face)
+  through `local_auth`. A device with neither opens straight away and
+  Settings shows a warning. Auto-lock works as before.
+- **Nothing reaches a server.** `VaultController.unlock(dek, local: true)`
+  (or `open(result)`) opens the vault with owner id `local`: its own store
+  file (`zt_<app>_local.db`) and attachment folder, no sharing identity, no
+  suite key. The sync engine and attachments are given backends that throw
+  `LocalOnlyVault` on any server call, whatever the app overrides, and the
+  sync controller stays idle. Shared spaces throw `LocalOnlyVault`.
+- **Shared screens.** `ZtSignInScreen(allowLocal: true)` offers "Use
+  without an account" (the main button on a device that never had an
+  account in the app, a secondary one otherwise). New
+  `ZtLocalUnlockScreen`, `ZtMoveToAccountScreen`, `ztChoosePasscode`, and
+  `ZtAccountGate`, which routes between all of them and the app the same
+  way everywhere, for both ways of using it.
+- **Signing in later moves the data.** After an account unlocks on a
+  device that holds a local vault, `ZtMoveToAccountScreen` offers to move
+  it: items are saved into the account's store with their edit times and
+  uploaded by the usual sync, attachment files move still encrypted and
+  wait for upload. On a clash the account's item is kept. The local store,
+  its files and (last) its key are deleted only after everything arrived,
+  so an interrupted move loses nothing and runs again. Apps whose ids
+  depend on the vault key, or that want to merge, override
+  `ztLocalMoveProvider` (`ZtLocalMove.remapId`, `.merge`).
+- **Settings.** While a local vault is open `ZtSettingsPage` shows "On
+  this device only", "Sign in to back up and sync", Auto-lock, App
+  passcode (`ZtLocalLockTiles`), Lock now and a plain explanation, and
+  hides what needs an account. "Export my data" works as before.
+- New for gates: `AccountService.sessionEvents`, `ztSignedInUserIdProvider`,
+  `ztPasswordRecoveryProvider`, `ztLocalVaultExistsProvider`,
+  `ztVaultOwnerProvider`, `ztLocalVaultOpenProvider`,
+  `UnlockResult.local`.
+
+Upgrade notes:
+
+- To offer it, an app replaces its own gate with `ZtAccountGate` (or passes
+  `allowLocal: true` to `ZtSignInScreen` and routes `ZtLocalUnlockScreen`
+  itself), and opens the vault with
+  `vaultControllerProvider.notifier.open(result)` so `result.local` is
+  passed on.
+- Read whose data is open from `ztVaultOwnerProvider`, not from
+  `accountServiceProvider.currentUserId` (null in a local vault).
+- Features that need a server or another app's data (sharing, linked apps,
+  full backup, plan, storage) must be hidden or explained while
+  `ztLocalVaultOpenProvider` is true.
+- Android: `local_auth` needs the app's activity to be a
+  `FlutterFragmentActivity` and `USE_BIOMETRIC` in the manifest. Apps that
+  already offer fingerprint unlock have both.
+- Not on the web: there is no safe place for the key in a browser.
+- Not in this release: moving account data back to the device on sign-out,
+  and encrypted backup files for local data. Until then "Export my data"
+  is the way to keep a copy.
+
 ## 1.2.0
 
 Nothing for apps to change: move to `ref: v1.2.0` like to 1.1.0. Apps

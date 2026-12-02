@@ -47,3 +47,19 @@ class EmailChangeExpired implements Exception {
   @override
   String toString() => 'EmailChangeExpired';
 }
+
+/// What changed about the signed-in session.
+enum AccountSessionEvent {
+  signedIn,
+  signedOut,
+
+  /// A "reset password" email link was opened: show
+  /// `ZtResetPasswordScreen`.
+  passwordRecovery,
+}
+
+/// Optional: a backend that reports session changes as they happen. The
+/// Supabase backend implements it.
+abstract interface class AccountSessionEvents {
+  Stream<AccountSessionEvent> get sessionEvents;
+}

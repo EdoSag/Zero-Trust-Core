@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../account/local_vault.dart';
 import '../config/zt_app_config.dart';
 import '../core_providers.dart';
 import '../sync/item_sync_engine.dart';
@@ -133,6 +134,8 @@ final ztSpaceStoreOpenerProvider = Provider<SpaceStoreOpener>((ref) {
   final appKey = ref.watch(vaultControllerProvider
       .select((s) => s is VaultUnlocked ? s.appKey : null));
   if (appKey == null) throw const VaultIsLocked();
+  // Sharing goes through the server: not for data kept on this device only.
+  if (ref.watch(ztLocalVaultOpenProvider)) throw const LocalOnlyVault();
   final userId = ref.watch(accountServiceProvider).currentUserId;
   if (userId == null) throw StateError('Not signed in');
   final opener = ZtSpaceStoreOpener(
@@ -184,6 +187,7 @@ final ztSuiteNotesProvider = FutureProvider<ZtSuiteNotes?>((ref) async {
 
 Future<SharedSpaces> _sharedSpaces(Ref ref,
     {required String app, required bool family}) async {
+  if (ref.watch(ztLocalVaultOpenProvider)) throw const LocalOnlyVault();
   final identity = ref.watch(vaultControllerProvider
       .select((s) => s is VaultUnlocked ? s.identity : null));
   if (identity == null) throw const VaultIsLocked();

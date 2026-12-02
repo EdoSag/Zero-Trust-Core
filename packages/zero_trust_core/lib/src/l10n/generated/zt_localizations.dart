@@ -2263,6 +2263,246 @@ abstract class ZtLocalizations {
   /// In en, this message translates to:
   /// **'Tap to check now.'**
   String get tapToCheckForUpdates;
+
+  /// No description provided for @useWithoutAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use without an account'**
+  String get useWithoutAccount;
+
+  /// No description provided for @useWithoutAccountNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data stays on this device, encrypted. You can sign in later to back up and sync.'**
+  String get useWithoutAccountNote;
+
+  /// No description provided for @orUseYourAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Or use your Zero-Trust account'**
+  String get orUseYourAccount;
+
+  /// No description provided for @keepUsingWithoutAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep using without an account'**
+  String get keepUsingWithoutAccount;
+
+  /// No description provided for @passcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Passcode'**
+  String get passcode;
+
+  /// No description provided for @onThisDeviceOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device only'**
+  String get onThisDeviceOnly;
+
+  /// No description provided for @onThisDeviceOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No account. Nothing leaves this device.'**
+  String get onThisDeviceOnlySubtitle;
+
+  /// No description provided for @signInToSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to back up and sync'**
+  String get signInToSync;
+
+  /// No description provided for @signInToSyncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The data on this device moves into your account'**
+  String get signInToSyncSubtitle;
+
+  /// No description provided for @localNoCopyElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no other copy of this data. Export it from time to time, or sign in to back it up.'**
+  String get localNoCopyElsewhere;
+
+  /// No description provided for @appPasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'App passcode'**
+  String get appPasscode;
+
+  /// No description provided for @appPasscodeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. The device\'s screen lock opens the app.'**
+  String get appPasscodeOff;
+
+  /// No description provided for @appPasscodeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Asked every time the app unlocks.'**
+  String get appPasscodeOn;
+
+  /// No description provided for @setPasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a passcode'**
+  String get setPasscode;
+
+  /// No description provided for @changePasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Change passcode'**
+  String get changePasscode;
+
+  /// No description provided for @removePasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove passcode'**
+  String get removePasscode;
+
+  /// No description provided for @newPasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'New passcode'**
+  String get newPasscode;
+
+  /// No description provided for @confirmPasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm passcode'**
+  String get confirmPasscode;
+
+  /// No description provided for @passcodeTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least {count} characters.'**
+  String passcodeTooShort(int count);
+
+  /// No description provided for @passcodesDontMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The passcodes don\'t match.'**
+  String get passcodesDontMatch;
+
+  /// No description provided for @passcodeForgetWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'If you forget this passcode, the data on this device can\'t be opened. There is no reset.'**
+  String get passcodeForgetWarning;
+
+  /// No description provided for @passcodeSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Passcode set.'**
+  String get passcodeSet;
+
+  /// No description provided for @passcodeRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Passcode removed.'**
+  String get passcodeRemoved;
+
+  /// No description provided for @confirmItsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you'**
+  String get confirmItsYou;
+
+  /// No description provided for @confirmToChangePasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you to change how this app locks.'**
+  String get confirmToChangePasscode;
+
+  /// No description provided for @errWrongPasscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong passcode.'**
+  String get errWrongPasscode;
+
+  /// No description provided for @errLocalKeyLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The key for the data on this device is gone, so that data can\'t be opened. This can happen when the device\'s key store is reset.'**
+  String get errLocalKeyLost;
+
+  /// No description provided for @errNeedsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This needs an account. Sign in to use it.'**
+  String get errNeedsAccount;
+
+  /// No description provided for @noScreenLock.
+  ///
+  /// In en, this message translates to:
+  /// **'No screen lock'**
+  String get noScreenLock;
+
+  /// No description provided for @noScreenLockWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding this device can open the app. Set a screen lock on the device, or an app passcode.'**
+  String get noScreenLockWarning;
+
+  /// No description provided for @unlockToOpenYourData.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to open your data'**
+  String get unlockToOpenYourData;
+
+  /// No description provided for @choosePasscodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a passcode'**
+  String get choosePasscodeTitle;
+
+  /// No description provided for @choosePasscodeNoKeyStore.
+  ///
+  /// In en, this message translates to:
+  /// **'This device has no key store to protect your data, so the app needs a passcode. It is asked every time the app unlocks.'**
+  String get choosePasscodeNoKeyStore;
+
+  /// No description provided for @moveToAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move your data into your account?'**
+  String get moveToAccountTitle;
+
+  /// No description provided for @moveToAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The data kept on this device is added to your account, encrypted, and synced to your other devices. Nothing in your account is replaced.'**
+  String get moveToAccountBody;
+
+  /// No description provided for @moveItNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Move it now'**
+  String get moveItNow;
+
+  /// No description provided for @movingYourData.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving your data'**
+  String get movingYourData;
+
+  /// No description provided for @movedIntoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing needed moving.} =1{1 item moved into your account.} other{{count} items moved into your account.}}'**
+  String movedIntoAccount(int count);
+
+  /// No description provided for @moveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t move your data. Nothing was lost. It will be offered again next time.'**
+  String get moveFailed;
+
+  /// No description provided for @localDataProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in.'**
+  String get localDataProtection;
 }
 
 class _ZtLocalizationsDelegate extends LocalizationsDelegate<ZtLocalizations> {

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../account/account_backend.dart';
 import '../../account/account_handoff.dart';
 import '../../account/account_service.dart';
+import '../../account/local_vault.dart';
+import '../../account/local_vault_providers.dart';
 import '../../account/password_check.dart';
 import '../../config/zt_app_config.dart';
 import '../../core_providers.dart';
@@ -14,6 +16,7 @@ import '../../handoff/zt_sign_in_handoff.dart';
 import '../brand/zt_brand_mark.dart';
 import 'zt_auth_messages.dart';
 import 'zt_keep_account.dart';
+import 'zt_passcode_dialog.dart';
 import 'zt_password_strength.dart';
 import 'zt_sign_in_handoff_ui.dart';
 
@@ -25,6 +28,10 @@ import 'zt_sign_in_handoff_ui.dart';
 /// When the project requires email confirmation, creating an account sends
 /// the link and switches to sign-in; signing in before confirming offers to
 /// resend it.
+///
+/// With [allowLocal] it also offers "Use without an account": the data
+/// then stays on this device, under a key made on the device (see
+/// `LocalVault`), and [onUnlocked] receives a result whose `local` is set.
 class ZtSignInScreen extends ConsumerStatefulWidget {
   const ZtSignInScreen({
     super.key,
@@ -32,6 +39,9 @@ class ZtSignInScreen extends ConsumerStatefulWidget {
     this.onForgotPassword,
     this.emailRedirectTo,
     this.offerBiometrics = false,
+    this.allowLocal = false,
+    this.localFirst = false,
+    this.onKeepLocal,
   });
 
   final void Function(UnlockResult result) onUnlocked;
@@ -44,6 +54,18 @@ class ZtSignInScreen extends ConsumerStatefulWidget {
   /// After signing in, offer to turn on fingerprint or face unlock when the
   /// device has it and it isn't on yet (part of the shared onboarding).
   final bool offerBiometrics;
+
+  /// Offers "Use without an account". Never on the web.
+  final bool allowLocal;
+
+  /// With [allowLocal]: opens on a short welcome whose main button is "Use
+  /// without an account", with the account form one tap away. For a device
+  /// that never had an account in this app.
+  final bool localFirst;
+
+  /// For someone who already uses the app without an account and came here
+  /// to sign in: shows "Keep using without an account" to go back.
+  final VoidCallback? onKeepLocal;
 
   @override
   ConsumerState<ZtSignInScreen> createState() => _ZtSignInScreenState();
@@ -60,6 +82,41 @@ class _ZtSignInScreenState extends ConsumerState<ZtSignInScreen> {
   String? _error;
   String? _info;
   bool _canResend = false;
+  late bool _showForm = !(widget.allowLocal && widget.localFirst);
+
+  /// Makes the key for data kept on this device and opens the app with it.
+  /// A device with no key store (a desktop with no keyring) needs a
+  /// passcode to seal the key under.
+  Future<void> _useWithoutAccount() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      UnlockResult result;
+      try {
+        result = await ztCreateLocalVault(ref);
+      } on LocalVaultNeedsPasscode {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        final passcode = await ztChoosePasscode(context,
+            message: ZtL10n.of(context).choosePasscodeNoKeyStore);
+        if (passcode == null || !mounted) return;
+        setState(() => _busy = true);
+        result = await ztCreateLocalVault(ref, passcode: passcode);
+      }
+      if (mounted) {
+        widget.onUnlocked(result);
+      } else {
+        result.dek.fillRange(0, result.dek.length, 0);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = ztAuthErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -203,6 +260,7 @@ class _ZtSignInScreenState extends ConsumerState<ZtSignInScreen> {
   Widget build(BuildContext context) {
     final config = ref.watch(ztAppConfigProvider);
     final theme = Theme.of(context);
+    if (!_showForm) return _welcome(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -355,8 +413,99 @@ class _ZtSignInScreenState extends ConsumerState<ZtSignInScreen> {
                         onPressed: _busy ? null : widget.onForgotPassword,
                         child: Text(ZtL10n.of(context).forgotPasswordQuestion),
                       ),
+                    if (widget.onKeepLocal != null)
+                      TextButton(
+                        onPressed: _busy ? null : widget.onKeepLocal,
+                        child: Text(ZtL10n.of(context).keepUsingWithoutAccount),
+                      )
+                    else if (widget.allowLocal) ...[
+                      const Divider(height: 32),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _useWithoutAccount,
+                        child: Text(ZtL10n.of(context).useWithoutAccount),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        ZtL10n.of(context).useWithoutAccountNote,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ],
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The first screen on a device that never had an account here.
+  Widget _welcome(BuildContext context) {
+    final l = ZtL10n.of(context);
+    final config = ref.watch(ztAppConfigProvider);
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: ZtBrandMark(app: ZtSuite.byId(config.appId))),
+                  const SizedBox(height: 16),
+                  Semantics(
+                    header: true,
+                    child: Text(config.displayName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l.useWithoutAccountNote,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(_error!,
+                          style: TextStyle(color: theme.colorScheme.error),
+                          textAlign: TextAlign.center),
+                    ),
+                  ],
+                  const SizedBox(height: 32),
+                  FilledButton(
+                    onPressed: _busy ? null : _useWithoutAccount,
+                    child: _busy
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(l.useWithoutAccount),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(l.orUseYourAccount,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                              _showForm = true;
+                              _error = null;
+                            }),
+                    child: Text(l.signInOrCreateAccount),
+                  ),
+                ],
               ),
             ),
           ),

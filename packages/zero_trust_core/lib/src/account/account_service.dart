@@ -17,6 +17,7 @@ class UnlockResult {
     required this.dek,
     this.legacyDek = false,
     this.newRecoveryKey,
+    this.local = false,
   });
 
   /// The user's data key. Hand it to the vault controller; never persist it
@@ -30,6 +31,10 @@ class UnlockResult {
   /// Set after sign-up and after a legacy account is upgraded. The UI must
   /// show it once and make the user confirm they saved it.
   final RecoveryKey? newRecoveryKey;
+
+  /// The key is a `LocalVault`'s: data kept on this device only, with no
+  /// account. `VaultController.open` passes it on.
+  final bool local;
 }
 
 /// Signed in, but the stored key material cannot be opened with this
@@ -432,6 +437,14 @@ class AccountService {
     await _forgetDevice();
     await _backend.signOut();
   }
+
+  /// Sign-ins, sign-outs and opened "reset password" links, for the screen
+  /// that routes between sign-in, unlock and the app (`ZtAccountGate`).
+  /// Empty with a backend that doesn't report them (an app's test fake).
+  Stream<AccountSessionEvent> get sessionEvents => switch (_backend) {
+        final AccountSessionEvents b => b.sessionEvents,
+        _ => const Stream.empty(),
+      };
 
   /// The signed-in account's email, if any.
   String? get currentEmail => _backend.currentEmail;
