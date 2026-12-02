@@ -2,8 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../account/local_vault_providers.dart';
 import '../attachments/attachment_providers.dart';
+import '../attachments/zt_attachments.dart';
+import '../vault/vault_controller.dart';
 import '../config/zt_app_config.dart';
+import '../config/zt_preferences.dart';
 import '../config/zt_suite.dart';
 import '../core_providers.dart';
 import '../l10n/zt_l10n.dart';
@@ -57,13 +61,117 @@ class _ZtBackupTilesState extends ConsumerState<ZtBackupTiles> {
   bool _busy = false;
   String? _progress;
 
+  /// When data kept on this device only was last backed up from this app.
+  DateTime? _lastLocalBackup;
+
+  @override
+  void initState() {
+    super.initState();
+    _readLastLocalBackup();
+  }
+
+  Future<void> _readLastLocalBackup() async {
+    try {
+      final at = DateTime.tryParse(await ref
+              .read(ztPreferencesStoreProvider)
+              .read(ztLastLocalBackupPref) ??
+          '');
+      if (mounted) setState(() => _lastLocalBackup = at);
+    } on Object {
+      // Only a line of text.
+    }
+  }
+
   String _appName(String app) => ZtSuite.byId(app)?.name ?? app;
 
   void _onApp(String? text) {
     if (mounted) setState(() => _progress = text);
   }
 
+  Future<ZtAttachments?> _attachments() async {
+    try {
+      return await ref.read(ztAttachmentsProvider.future);
+    } on Object {
+      return null; // The app keeps no files.
+    }
+  }
+
+  /// Data kept on this device only: this app's items and files, straight
+  /// from the device.
+  Future<void> _backUpLocal(ZtBackupFiles files) async {
+    final password = await showDialog<String>(
+        context: context,
+        builder: (_) => const _NewBackupPasswordDialog(local: true));
+    if (password == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final backup = await ZtBackup.createLocal(
+        app: ref.read(ztAppConfigProvider).dataAppId,
+        store: await ref.read(ztLocalStoreProvider.future),
+        readFile: (await _attachments())?.readSealed,
+        password: password,
+      );
+      final saved = await files.save(backup.fileName, backup.bytes);
+      if (!saved) return;
+      final c = backup.contents;
+      try {
+        await ref
+            .read(ztPreferencesStoreProvider)
+            .write(ztLastLocalBackupPref, c.createdAt.toIso8601String());
+        if (mounted) setState(() => _lastLocalBackup = c.createdAt);
+      } on Object {
+        // The backup itself is saved.
+      }
+      messenger.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text([
+          ZtL10n.current.backupSaved(c.itemCount, 1),
+          if (c.missingFiles > 0)
+            ZtL10n.current.backupFilesMissing(c.missingFiles),
+        ].join(' ')),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ztErrorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreLocal(ZtBackupContents contents) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final app = ref.read(ztAppConfigProvider).dataAppId;
+    if ((contents.items[app] ?? const []).isEmpty) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(ZtL10n.current.backupHasNothingForThisApp)));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final result = await ZtBackup.restoreLocal(
+        contents: contents,
+        app: app,
+        store: await ref.read(ztLocalStoreProvider.future),
+        files: await _attachments(),
+      );
+      // A new engine over the same store: whatever the app built on the
+      // old one (its lists) is built again and reads the restored items.
+      ref.invalidate(ztSyncEngineProvider);
+      messenger.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(ZtL10n.current
+            .backupRestored(result.restored, result.skipped)
+            .trim()),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ztErrorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _backUp(ZtBackupFiles files) async {
+    if (ref.read(ztLocalVaultOpenProvider)) return _backUpLocal(files);
     final l = ZtL10n.of(context);
     final password = await showDialog<String>(
         context: context, builder: (_) => const _NewBackupPasswordDialog());
@@ -159,6 +267,7 @@ class _ZtBackupTilesState extends ConsumerState<ZtBackupTiles> {
       },
     );
     if (go != true || !mounted) return;
+    if (ref.read(ztLocalVaultOpenProvider)) return _restoreLocal(contents);
     final proof = await ztConfirmIdentity(
       context,
       ref,
@@ -209,6 +318,7 @@ class _ZtBackupTilesState extends ConsumerState<ZtBackupTiles> {
     final files = ref.watch(ztBackupFilesProvider);
     if (files == null) return const SizedBox.shrink();
     final l = ZtL10n.of(context);
+    final local = ref.watch(ztLocalVaultOpenProvider);
     final pick = files.pick;
     final spinner = SizedBox.square(
         dimension: 20,
@@ -220,8 +330,16 @@ class _ZtBackupTilesState extends ConsumerState<ZtBackupTiles> {
         ListTile(
           key: const Key('zt-backup'),
           leading: const Icon(Icons.backup_outlined),
-          title: Text(l.backUpEverything),
-          subtitle: Text(_progress ?? l.backUpEverythingSubtitle),
+          title: Text(local ? l.backUpThisApp : l.backUpEverything),
+          subtitle: Text(_progress ??
+              (!local
+                  ? l.backUpEverythingSubtitle
+                  : switch (_lastLocalBackup) {
+                      null => l.backUpThisAppSubtitle,
+                      final at => l.lastBackedUp(
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(at.toLocal())),
+                    })),
           trailing: _busy ? spinner : null,
           enabled: !_busy,
           onTap: () => _backUp(files),
@@ -231,7 +349,8 @@ class _ZtBackupTilesState extends ConsumerState<ZtBackupTiles> {
             key: const Key('zt-restore'),
             leading: const Icon(Icons.settings_backup_restore),
             title: Text(l.restoreFromBackup),
-            subtitle: Text(l.restoreFromBackupSubtitle),
+            subtitle: Text(
+                local ? l.restoreIntoThisApp : l.restoreFromBackupSubtitle),
             enabled: !_busy,
             onTap: () => _restore(pick),
           ),
@@ -250,7 +369,11 @@ String ztBackupErrorMessage(Object e) => switch (e) {
     };
 
 class _NewBackupPasswordDialog extends StatefulWidget {
-  const _NewBackupPasswordDialog();
+  const _NewBackupPasswordDialog({this.local = false});
+
+  /// For data kept on this device only: there is no account password to
+  /// mention.
+  final bool local;
 
   @override
   State<_NewBackupPasswordDialog> createState() =>
@@ -295,7 +418,9 @@ class _NewBackupPasswordDialogState extends State<_NewBackupPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.backupPasswordExplained),
+            Text(widget.local
+                ? l.localBackupPasswordExplained
+                : l.backupPasswordExplained),
             const SizedBox(height: 16),
             TextField(
               key: const Key('zt-backup-password'),

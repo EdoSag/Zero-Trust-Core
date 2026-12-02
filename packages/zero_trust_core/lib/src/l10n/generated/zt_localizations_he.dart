@@ -1548,4 +1548,27 @@ class ZtLocalizationsHe extends ZtLocalizations {
   @override
   String get keepCopyFailed =>
       'לא הצלחנו להעתיק הכול למכשיר הזה, ולכן לא התנתקת. כדאי לבדוק את החיבור ולנסות שוב.';
+
+  @override
+  String get backUpThisApp => 'גיבוי האפליקציה הזו';
+
+  @override
+  String get backUpThisAppSubtitle =>
+      'קובץ מוצפן אחד עם הנתונים של האפליקציה הזו. שמרו אותו במקום בטוח: אין עותק בשום מקום אחר.';
+
+  @override
+  String get restoreIntoThisApp =>
+      'לאפליקציה הזו, במכשיר הזה. שינויים חדשים יותר נשמרים.';
+
+  @override
+  String get localBackupPasswordExplained =>
+      'קובץ הגיבוי מוצפן בסיסמה הזו. היא נדרשת לשחזור, ואף אחד לא יכול לשחזר אותה עבורכם.';
+
+  @override
+  String get backupHasNothingForThisApp => 'בגיבוי הזה אין דבר לאפליקציה הזו.';
+
+  @override
+  String lastBackedUp(String date) {
+    return 'גיבוי אחרון: $date. אין עותק בשום מקום אחר.';
+  }
 }

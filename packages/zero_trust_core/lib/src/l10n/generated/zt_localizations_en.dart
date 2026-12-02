@@ -1549,4 +1549,28 @@ class ZtLocalizationsEn extends ZtLocalizations {
   @override
   String get keepCopyFailed =>
       'Couldn\'t copy everything to this device, so you are still signed in. Check your connection and try again.';
+
+  @override
+  String get backUpThisApp => 'Back up this app';
+
+  @override
+  String get backUpThisAppSubtitle =>
+      'One encrypted file with this app\'s data. Keep it somewhere safe: nothing else holds a copy.';
+
+  @override
+  String get restoreIntoThisApp =>
+      'Into this app, on this device. Newer changes are kept.';
+
+  @override
+  String get localBackupPasswordExplained =>
+      'The backup file is encrypted with this password. You need it to restore, and nobody can recover it for you.';
+
+  @override
+  String get backupHasNothingForThisApp =>
+      'This backup has nothing for this app.';
+
+  @override
+  String lastBackedUp(String date) {
+    return 'Last backup: $date. Nothing else holds a copy.';
+  }
 }

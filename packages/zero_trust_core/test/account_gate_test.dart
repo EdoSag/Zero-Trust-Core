@@ -41,6 +41,7 @@ void main() {
     bool allowLocal = true,
     Widget? home,
     Future<void> Function(UnlockResult)? beforeOpen,
+    ZtBackupFiles? backupFiles,
   }) =>
       ProviderScope(
         key: UniqueKey(),
@@ -57,6 +58,9 @@ void main() {
               params: fast)),
           ztSyncBackendProvider.overrideWithValue(server),
           ztDeviceIdStoreProvider.overrideWithValue(InMemoryDeviceIdStore()),
+          ztBackupFilesProvider.overrideWithValue(backupFiles),
+          ztAttachmentCacheProvider
+              .overrideWith((ref) async => InMemoryAttachmentCache()),
           ztLocalStoreProvider.overrideWith((ref) async {
             final owner = ref.watch(ztVaultOwnerProvider);
             if (owner == null) throw const VaultIsLocked();
@@ -435,5 +439,72 @@ void main() {
       expect(find.text('Keep a copy on this device?'), findsNothing);
       expect(backend.currentUserId, isNull);
     });
+  });
+
+  testWidgets('data kept without an account backs up to a file and restores',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Uint8List? saved;
+    final files = ZtBackupFiles(
+        save: (name, bytes) async {
+          saved = bytes;
+          return true;
+        },
+        pick: () async => saved);
+    Future<void> waitFor(bool Function() done) async {
+      for (var i = 0; i < 600 && !done(); i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(
+        app(backupFiles: files, home: ZtSettingsPage(onSignedOut: () {})));
+    await settle(tester);
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+    final store = stores.putIfAbsent(ztLocalOwnerId, InMemoryItemStore.new);
+    await store.put(LocalItem(
+        itemId: 'a',
+        updatedAt: DateTime.utc(2026, 11, 1),
+        json: const {'title': 'Only here'}));
+
+    await tester.tap(find.text('Back up this app'));
+    await settle(tester);
+    expect(find.textContaining('account password'), findsNothing);
+    await tester.enterText(
+        find.byKey(const Key('zt-backup-password')), 'long backup password');
+    await tester.enterText(find.byKey(const Key('zt-backup-password-repeat')),
+        'long backup password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Back up'));
+    await waitFor(() => saved != null);
+    expect(find.textContaining('Backup saved: 1 item'), findsOneWidget);
+    expect(find.textContaining('Last backup: '), findsOneWidget);
+
+    // The item is lost; the file brings it back.
+    stores[ztLocalOwnerId] = InMemoryItemStore();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ZtAccountGate)));
+    container.invalidate(ztLocalStoreProvider);
+    await settle(tester);
+
+    await tester.tap(find.text('Restore from a backup'));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('zt-open-backup-password')),
+        'long backup password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Open'));
+    await waitFor(() => find.text('Restore').evaluate().isNotEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await waitFor(
+        () => find.textContaining('Restored 1 item').evaluate().isNotEmpty);
+
+    expect(
+        (await stores[ztLocalOwnerId]!.get('a'))!.json, {'title': 'Only here'});
+    await settle(tester);
   });
 }
