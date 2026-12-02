@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
@@ -16,14 +17,9 @@ void main() {
     expect(ZtSuite.authenticator.androidPackage,
         'dev.sagron.zerotrustauthenticator');
     expect(ZtSuite.authenticator.available, isFalse);
-    expect(ZtSuite.apps.where((a) => !a.available), [
-      ZtSuite.messages,
-      ZtSuite.authenticator,
-      ZtSuite.wallet,
-      ZtSuite.assist,
-      ZtSuite.privacy,
-      ZtSuite.doctor
-    ]);
+    // Only the apps with no GitHub release yet are held back.
+    expect(ZtSuite.apps.where((a) => !a.available),
+        [ZtSuite.mail, ZtSuite.authenticator, ZtSuite.wallet]);
   });
 
   test('ZT Wallet is listed but not offered yet', () {
@@ -36,30 +32,30 @@ void main() {
     expect(ZtBackup.apps, contains('wallet'));
   });
 
-  test('ZT Assist is listed but not offered yet', () {
+  test('ZT Assist is listed and offered', () {
     expect(ZtSuite.byId('assist'), same(ZtSuite.assist));
     expect(
         ZtSuite.byPackage('dev.sagron.zerotrustassist'), same(ZtSuite.assist));
-    expect(ZtSuite.assist.available, isFalse);
+    expect(ZtSuite.assist.available, isTrue);
     // Its chats are part of a full backup.
     expect(ZtBackup.apps, contains('assist'));
   });
 
-  test('ZT Privacy is listed but not offered yet', () {
+  test('ZT Privacy is listed and offered', () {
     expect(ZtSuite.byId('privacy'), same(ZtSuite.privacy));
     expect(ZtSuite.byPackage('dev.sagron.zerotrustprivacy'),
         same(ZtSuite.privacy));
-    expect(ZtSuite.privacy.available, isFalse);
+    expect(ZtSuite.privacy.available, isTrue);
     // What the user ticked or accepted on each phone is part of a full
     // backup. The list of installed apps is never stored, so it is not.
     expect(ZtBackup.apps, contains('privacy'));
   });
 
-  test('ZT Messages is listed but not offered yet', () {
+  test('ZT Messages is listed and offered', () {
     expect(ZtSuite.byId('messages'), same(ZtSuite.messages));
     expect(ZtSuite.byPackage('dev.sagron.zerotrustmessages'),
         same(ZtSuite.messages));
-    expect(ZtSuite.messages.available, isFalse);
+    expect(ZtSuite.messages.available, isTrue);
     // It sits next to ZT Phone, the app it pairs with.
     final ids = ZtSuite.apps.map((a) => a.appId).toList();
     expect(ids.indexOf('messages'), ids.indexOf('phone') + 1);
@@ -67,15 +63,49 @@ void main() {
     expect(ZtBackup.apps, contains('messages'));
   });
 
-  test('ZT Doctor is listed, not offered yet, and has no account', () {
+  test('ZT Doctor is listed, offered, and has no account', () {
     expect(ZtSuite.byId('doctor'), same(ZtSuite.doctor));
     expect(
         ZtSuite.byPackage('dev.sagron.zerotrustdoctor'), same(ZtSuite.doctor));
-    expect(ZtSuite.doctor.available, isFalse);
+    expect(ZtSuite.doctor.available, isTrue);
     expect(ZtSuite.doctor.hasAccount, isFalse);
     // It is the only app without an account.
     expect(ZtSuite.apps.where((a) => !a.hasAccount), [ZtSuite.doctor]);
     // It keeps nothing in the account, so a backup never names it.
     expect(ZtBackup.apps, isNot(contains('doctor')));
+  });
+
+  test('ZT Mail is listed but not offered yet', () {
+    expect(ZtSuite.byId('mail'), same(ZtSuite.mail));
+    expect(ZtSuite.byPackage('dev.sagron.zerotrustmail'), same(ZtSuite.mail));
+    expect(ZtSuite.mail.available, isFalse);
+    expect(ZtSuite.mail.hasAccount, isTrue);
+    // It sits right after ZT Messages.
+    final ids = ZtSuite.apps.map((a) => a.appId).toList();
+    expect(ids.indexOf('mail'), ids.indexOf('messages') + 1);
+    // Its data was already part of a full backup.
+    expect(ZtBackup.apps, contains('mail'));
+  });
+
+  test('other apps link to the website until they are on Google Play', () {
+    for (final app in ZtSuite.apps) {
+      expect(app.onPlay, isFalse, reason: app.appId);
+      for (final channel in ZtInstallChannel.values) {
+        expect(app.storeUrl(channel).toString(),
+            'https://zerotrust.bz/install/#${app.appId}');
+      }
+    }
+    const listed = ZtSuiteApp(
+      appId: 'notes',
+      name: 'Notes',
+      tagline: '',
+      icon: Icons.notes,
+      accent: Color(0xFFF59E0B),
+      androidPackage: 'dev.sagron.zerotrustnotes',
+      onPlay: true,
+    );
+    expect(listed.storeUrl(ZtInstallChannel.play), listed.playStoreUrl);
+    // A direct APK still points to the website, where its updates are.
+    expect(listed.storeUrl(ZtInstallChannel.direct), listed.installUrl);
   });
 }
