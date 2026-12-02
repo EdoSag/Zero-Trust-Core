@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../attachments/attachment_cache.dart';
 import '../attachments/zt_attachments.dart';
@@ -25,26 +26,53 @@ class ZtLocalMove {
       Map<String, Object?> onDevice, Map<String, Object?> inAccount)? merge;
 }
 
-/// Copies the items (and their attachment files) of a local vault's store
-/// into the signed-in account's store, where the usual sync uploads them.
+/// Copies items (and their attachment files) between a local vault's store
+/// and the signed-in account's: into the account, where the usual sync
+/// uploads them, or ([LocalDataMover.toDevice]) out of it, to keep a copy
+/// on the device at sign-out.
 ///
 /// Nothing is removed from [from]: the caller deletes the local vault only
-/// after this returns. It can be run again after an interruption: what
-/// already arrived is skipped.
+/// after a move into the account returns. It can be run again after an
+/// interruption: what already arrived is skipped.
 class LocalDataMover {
-  const LocalDataMover({
+  /// From a local vault's store [from] into the account's engine [into].
+  LocalDataMover({
     required this.from,
-    required this.into,
-    this.fromFiles,
+    required ItemSyncEngine into,
+    AttachmentCache? fromFiles,
     this.intoFiles,
     this.hooks = const ZtLocalMove(),
-  });
+  })  : intoStore = into.store,
+        _save = into.save,
+        _readFile =
+            fromFiles == null ? null : ((ref) => fromFiles.read(ref.id));
+
+  /// The other way, for keeping a copy on the device at sign-out: from the
+  /// account's store [from] into a local vault's store [into]. [readFile]
+  /// returns an attachment's encrypted file (downloading it if needed) and
+  /// should throw when it can't, so a copy is never left without its files.
+  LocalDataMover.toDevice({
+    required this.from,
+    required LocalItemStore into,
+    Future<Uint8List?> Function(ZtAttachmentRef ref)? readFile,
+    this.intoFiles,
+    DateTime Function() clock = DateTime.now,
+  })  : intoStore = into,
+        hooks = const ZtLocalMove(),
+        _readFile = readFile,
+        _save = ((id, json, {at}) => into.put(LocalItem(
+            itemId: id,
+            updatedAt: at?.toUtc() ?? clock().toUtc(),
+            json: json,
+            dirty: true)));
 
   final LocalItemStore from;
-  final ItemSyncEngine into;
-  final AttachmentCache? fromFiles;
+  final LocalItemStore intoStore;
   final ZtAttachments? intoFiles;
   final ZtLocalMove hooks;
+  final Future<void> Function(String id, Map<String, Object?> json,
+      {DateTime? at}) _save;
+  final Future<Uint8List?> Function(ZtAttachmentRef ref)? _readFile;
 
   /// Returns how many items were added to (or merged into) the account.
   Future<int> move({void Function(int done, int total)? onProgress}) async {
@@ -60,18 +88,18 @@ class LocalDataMover {
       // didn't.
       await _moveFiles(json);
       final id = await (hooks.remapId?.call(item.itemId, json) ?? item.itemId);
-      final existing = await into.store.get(id);
+      final existing = await intoStore.get(id);
       final theirs =
           existing == null || existing.deleted ? null : existing.json;
       if (theirs == null) {
         // The original edit time, so a newer edit made on another device
         // still wins.
-        await into.save(id, json, at: existing == null ? item.updatedAt : null);
+        await _save(id, json, at: existing == null ? item.updatedAt : null);
         moved++;
       } else if (!_same(json, theirs)) {
         final merged = hooks.merge?.call(json, theirs);
         if (merged != null && !_same(merged, theirs)) {
-          await into.save(id, merged);
+          await _save(id, merged);
           moved++;
         }
       }
@@ -81,14 +109,14 @@ class LocalDataMover {
   }
 
   Future<void> _moveFiles(Map<String, Object?> json) async {
-    final source = fromFiles;
+    final read = _readFile;
     final target = intoFiles;
-    if (source == null || target == null) return;
+    if (read == null || target == null) return;
     final refs = <String, ZtAttachmentRef>{};
     ZtDataExporter.findAttachmentRefs(json, refs);
-    for (final id in refs.keys) {
-      final sealed = await source.read(id);
-      if (sealed != null) await target.adoptSealed(id, sealed);
+    for (final ref in refs.values) {
+      final sealed = await read(ref);
+      if (sealed != null) await target.adoptSealed(ref.id, sealed);
     }
   }
 

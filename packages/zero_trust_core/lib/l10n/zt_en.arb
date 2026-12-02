@@ -911,5 +911,10 @@
     }
   },
   "moveFailed": "Couldn't move your data. Nothing was lost. It will be offered again next time.",
-  "localDataProtection": "You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in."
+  "localDataProtection": "You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in.",
+  "keepCopyQuestion": "Keep a copy on this device?",
+  "keepCopyBody": "You can keep using this app after signing out, with a copy of your data on this device. The copy is not synced. Your account keeps everything, and signing in again brings the two together.",
+  "keepCopyAndSignOut": "Keep a copy and sign out",
+  "keepingACopy": "Copying your data to this device",
+  "keepCopyFailed": "Couldn't copy everything to this device, so you are still signed in. Check your connection and try again."
 }

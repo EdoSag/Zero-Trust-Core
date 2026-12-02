@@ -1532,4 +1532,21 @@ class ZtLocalizationsEn extends ZtLocalizations {
   @override
   String get localDataProtection =>
       'You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in.';
+
+  @override
+  String get keepCopyQuestion => 'Keep a copy on this device?';
+
+  @override
+  String get keepCopyBody =>
+      'You can keep using this app after signing out, with a copy of your data on this device. The copy is not synced. Your account keeps everything, and signing in again brings the two together.';
+
+  @override
+  String get keepCopyAndSignOut => 'Keep a copy and sign out';
+
+  @override
+  String get keepingACopy => 'Copying your data to this device';
+
+  @override
+  String get keepCopyFailed =>
+      'Couldn\'t copy everything to this device, so you are still signed in. Check your connection and try again.';
 }

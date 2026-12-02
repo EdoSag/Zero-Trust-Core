@@ -69,9 +69,15 @@ Upgrade notes:
   `FlutterFragmentActivity` and `USE_BIOMETRIC` in the manifest. Apps that
   already offer fingerprint unlock have both.
 - Not on the web: there is no safe place for the key in a browser.
-- Not in this release: moving account data back to the device on sign-out,
-  and encrypted backup files for local data. Until then "Export my data"
-  is the way to keep a copy.
+- Signing out asks "Keep a copy on this device?" in apps that work without
+  an account (those using `ZtAccountGate` with `allowLocal`, not on the
+  web). "Keep a copy and sign out" copies the account's items and files
+  into a new local vault (`ztKeepCopyOnDevice`,
+  `LocalDataMover.toDevice`); the account keeps everything. If the copy
+  fails (a file can't be fetched, for example) the half-made copy is
+  removed and nobody is signed out. Nothing for apps to do.
+- Not in this release: encrypted backup files for local data. Until then
+  "Export my data" is the way to keep a copy.
 
 ## 1.2.0
 

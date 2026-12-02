@@ -162,6 +162,16 @@ class ZtAttachments {
     return plain;
   }
 
+  /// [ref]'s file as it is stored: still encrypted, checked, and fetched
+  /// from the server first when this device doesn't have it. For copying
+  /// it elsewhere with [adoptSealed]. Throws like [read].
+  Future<Uint8List> readSealed(ZtAttachmentRef ref) async {
+    final plain = await read(ref);
+    plain.fillRange(0, plain.length, 0);
+    return await _cache.read(ref.id) ??
+        (throw AttachmentNotFound(pathOf(ref.id)));
+  }
+
   /// Whether [ref]'s file is on this device (readable offline).
   Future<bool> isOnDevice(ZtAttachmentRef ref) async =>
       await _cache.read(ref.id) != null;

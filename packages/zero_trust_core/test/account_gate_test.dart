@@ -365,4 +365,75 @@ void main() {
     expect(find.text('No screen lock'), findsNothing);
     expect(keys.value, isNot(contains('"dek"')));
   });
+
+  group('signing out', () {
+    Future<void> signedInSettings(WidgetTester tester,
+        {bool allowLocal = true}) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+      });
+      stores[backend.currentUserId!] = InMemoryItemStore()
+        ..put(LocalItem(
+            itemId: 'a',
+            updatedAt: DateTime.utc(2026, 11, 1),
+            json: const {'title': 'In the account'}));
+      await tester.pumpWidget(app(
+          allowLocal: allowLocal, home: ZtSettingsPage(onSignedOut: () {})));
+      await settle(tester);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Password'), password);
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+      await settle(tester);
+    }
+
+    testWidgets('"Keep a copy and sign out" leaves the data usable offline',
+        (tester) async {
+      await signedInSettings(tester);
+      final userId = backend.currentUserId!;
+      await tester.tap(find.text('Sign out'));
+      await settle(tester);
+      expect(find.text('Keep a copy on this device?'), findsOneWidget);
+
+      await tester
+          .tap(find.widgetWithText(FilledButton, 'Keep a copy and sign out'));
+      await settle(tester);
+
+      expect(backend.currentUserId, isNull);
+      expect((await stores[ztLocalOwnerId]!.get('a'))!.json,
+          {'title': 'In the account'});
+      expect(stores[userId], isNotNull, reason: 'the account copy stays');
+      expect(keys.value, isNotNull);
+
+      // Next launch: no account, and the app opens on the copy.
+      await tester.pumpWidget(app(home: ZtSettingsPage(onSignedOut: () {})));
+      await settle(tester);
+      expect(find.text('On this device only'), findsOneWidget);
+      expect((vaultOf(tester) as VaultUnlocked).local, isTrue);
+    });
+
+    testWidgets('"Sign out" alone keeps nothing on the device', (tester) async {
+      await signedInSettings(tester);
+      await tester.tap(find.text('Sign out'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+      await settle(tester);
+
+      expect(backend.currentUserId, isNull);
+      expect(keys.value, isNull);
+      expect(stores.containsKey(ztLocalOwnerId), isFalse);
+    });
+
+    testWidgets('an account-only app signs out without asking', (tester) async {
+      await signedInSettings(tester, allowLocal: false);
+      await tester.tap(find.text('Sign out'));
+      await settle(tester);
+
+      expect(find.text('Keep a copy on this device?'), findsNothing);
+      expect(backend.currentUserId, isNull);
+    });
+  });
 }

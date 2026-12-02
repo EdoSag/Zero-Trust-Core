@@ -6,6 +6,7 @@ import 'package:zt_crypto/zt_crypto.dart';
 
 import '../attachments/attachment_cache.dart';
 import '../attachments/attachment_providers.dart';
+import '../attachments/zt_attachments.dart';
 import '../config/zt_app_config.dart';
 import '../config/zt_preferences.dart';
 import '../core_providers.dart';
@@ -152,6 +153,94 @@ final ztLocalMoveSourceProvider =
     }
   };
 });
+
+/// Whether this app offers "Use without an account". Set by
+/// `ZtAccountGate` from its `allowLocal`; shared screens read it to decide
+/// whether to offer what only makes sense then (keeping a copy on the
+/// device at sign-out).
+class LocalModeOffered extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool offered) => state = offered;
+}
+
+final ztLocalModeOfferedProvider =
+    NotifierProvider<LocalModeOffered, bool>(LocalModeOffered.new);
+
+/// Copies the open account's data in this app onto the device, into a new
+/// local vault, so the app can go on being used after signing out. The
+/// account keeps everything; the copy is not synced.
+///
+/// Needs the account's vault open and no local vault on the device yet
+/// ([StateError] otherwise). If anything can't be copied (an attachment
+/// that is only on the server while offline, say) the new local vault is
+/// removed again and the error is rethrown: there is never half a copy.
+/// Items in spaces shared with other people are not copied; they belong to
+/// the space.
+///
+/// Returns how many items were copied. Signing out is the caller's job.
+Future<int> ztKeepCopyOnDevice(
+  WidgetRef ref, {
+  String? passcode,
+  void Function(int done, int total)? onProgress,
+}) async {
+  if (ref.read(ztLocalVaultOpenProvider) ||
+      ref.read(vaultControllerProvider) is! VaultUnlocked) {
+    throw const VaultIsLocked();
+  }
+  final account = await ref.read(ztLocalStoreProvider.future);
+  final accountFiles = await _attachmentsOrNull(ref);
+  final vault = ref.read(ztLocalVaultProvider);
+  final key = await ztCreateLocalVault(ref, passcode: passcode);
+  LocalMoveSource? device;
+  try {
+    try {
+      device = await ref.read(ztLocalMoveSourceProvider)(key.dek);
+    } finally {
+      key.dek.fillRange(0, key.dek.length, 0);
+    }
+    final deviceCache = device.files;
+    final copied = await LocalDataMover.toDevice(
+      from: account,
+      into: device.store,
+      readFile: accountFiles?.readSealed,
+      intoFiles: deviceCache == null || accountFiles == null
+          ? null
+          : ZtAttachments(
+              appId: ref.read(ztAppConfigProvider).dataAppId,
+              userId: ztLocalOwnerId,
+              backend: const LocalOnlyAttachmentBackend(),
+              cache: deviceCache),
+    ).move(onProgress: onProgress);
+    await device.close();
+    return copied;
+  } on Object {
+    // Nothing half-made is left behind: store first, then the key.
+    try {
+      await device?.close();
+    } on Object {
+      // Already closed.
+    }
+    try {
+      await device?.erase();
+    } on Object {
+      // Unreadable without the key anyway.
+    }
+    await vault.destroy();
+    ref.invalidate(ztLocalVaultExistsProvider);
+    rethrow;
+  }
+}
+
+Future<ZtAttachments?> _attachmentsOrNull(WidgetRef ref) async {
+  try {
+    return await ref.read(ztAttachmentsProvider.future);
+  } on Object {
+    // An app with no attachments set up has none to copy.
+    return null;
+  }
+}
 
 /// Starts using the app without an account: makes the key for the data on
 /// this device and returns it, ready for `VaultController.open`.

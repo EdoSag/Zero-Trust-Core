@@ -34,6 +34,8 @@ import '../../platform/zt_platform.dart';
 import '../../sync/zt_local_store.dart';
 import '../auth/zt_recovery_key_screen.dart';
 import '../../account/local_vault_providers.dart';
+import '../../account/local_vault.dart';
+import '../auth/zt_passcode_dialog.dart';
 import 'zt_local_vault_tiles.dart';
 import 'zt_plan_tile.dart';
 import 'zt_storage_tile.dart';
@@ -276,11 +278,7 @@ class ZtSettingsPage extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.logout),
               title: Text(ZtL10n.of(context).signOut),
-              onTap: () async {
-                ref.read(vaultControllerProvider.notifier).lock();
-                await account.signOut();
-                onSignedOut();
-              },
+              onTap: () => _signOut(context, ref),
             ),
             if (caps.browserSession)
               ListTile(
@@ -639,6 +637,56 @@ class ZtSettingsPage extends ConsumerWidget {
         .set(ref.read(ztAppConfigProvider).autoLockAfter);
   }
 
+  /// Signs out. In an app that can be used without an account, on a
+  /// device with no data of that kind yet, it first offers to keep a copy
+  /// of the account's data on the device, so the app stays usable.
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final account = ref.read(accountServiceProvider);
+    var offer = false;
+    if (!kIsWeb && ref.read(ztLocalModeOfferedProvider)) {
+      try {
+        offer = !await ref.read(ztLocalVaultProvider).exists();
+      } on Object {
+        offer = false;
+      }
+    }
+    if (offer) {
+      if (!context.mounted) return;
+      final keep = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(ZtL10n.of(context).keepCopyQuestion),
+          content: SingleChildScrollView(
+              child: Text(ZtL10n.of(context).keepCopyBody)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(ZtL10n.of(context).cancel)),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(ZtL10n.of(context).signOut)),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(ZtL10n.of(context).keepCopyAndSignOut)),
+          ],
+        ),
+      );
+      if (keep == null || !context.mounted) return;
+      if (keep) {
+        final copied = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const _KeepCopyDialog(),
+        );
+        // Not copied: stay signed in rather than sign out without it.
+        if (copied != true) return;
+      }
+    }
+    ref.read(vaultControllerProvider.notifier).lock();
+    await account.signOut();
+    onSignedOut();
+  }
+
   /// For a shared or public computer: signs out, then removes everything
   /// this site kept in the browser (the encrypted local copy, the sign-in
   /// session, a remembered key, preferences).
@@ -809,6 +857,77 @@ class ZtSettingsPage extends ConsumerWidget {
             .showSnackBar(SnackBar(content: Text(ztAuthErrorMessage(e))));
       }
     }
+  }
+}
+
+/// Copies the account's data onto the device before signing out, showing
+/// progress; pops true once the copy is complete.
+class _KeepCopyDialog extends ConsumerStatefulWidget {
+  const _KeepCopyDialog();
+
+  @override
+  ConsumerState<_KeepCopyDialog> createState() => _KeepCopyDialogState();
+}
+
+class _KeepCopyDialogState extends ConsumerState<_KeepCopyDialog> {
+  double? _progress;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _copy();
+  }
+
+  Future<void> _copy({String? passcode}) async {
+    try {
+      await ztKeepCopyOnDevice(ref, passcode: passcode,
+          onProgress: (done, total) {
+        if (mounted && total > 0) setState(() => _progress = done / total);
+      });
+      if (mounted) Navigator.pop(context, true);
+    } on LocalVaultNeedsPasscode {
+      // No key store on this device: the copy's key is sealed under a
+      // passcode instead.
+      if (!mounted) return;
+      final chosen = await ztChoosePasscode(context,
+          message: ZtL10n.of(context).choosePasscodeNoKeyStore);
+      if (!mounted) return;
+      if (chosen == null) {
+        Navigator.pop(context, false);
+      } else {
+        await _copy(passcode: chosen);
+      }
+    } on Object {
+      if (mounted) setState(() => _error = ZtL10n.current.keepCopyFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = ZtL10n.of(context);
+    final error = _error;
+    return AlertDialog(
+      title: Text(l.keepCopyQuestion),
+      content: error != null
+          ? Semantics(liveRegion: true, child: Text(error))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l.keepingACopy),
+                const SizedBox(height: 16),
+                LinearProgressIndicator(
+                    value: _progress, semanticsLabel: l.keepingACopy),
+              ],
+            ),
+      actions: [
+        if (error != null)
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.ok)),
+      ],
+    );
   }
 }
 

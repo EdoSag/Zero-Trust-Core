@@ -155,6 +155,96 @@ void main() {
         accountFiles.files[ref.id]);
   });
 
+  group('keeping a copy on the device', () {
+    test('account items are copied with their edit times, deletes are not',
+        () async {
+      await engine.save('a', {'title': 'One'}, at: DateTime.utc(2026, 11, 1));
+      await engine.save('b', {'title': 'Two'});
+      await engine.save('gone', {'title': 'Deleted'});
+      await engine.delete('gone');
+
+      final copied =
+          await LocalDataMover.toDevice(from: accountStore, into: local).move();
+
+      expect(copied, 2);
+      expect((await local.get('a'))!.json, {'title': 'One'});
+      expect((await local.get('a'))!.updatedAt, DateTime.utc(2026, 11, 1));
+      expect(await local.get('gone'), isNull);
+      expect((await accountStore.all()).length, 3,
+          reason: 'the account keeps everything');
+    });
+
+    test('files come along, fetched from the server when not on the device',
+        () async {
+      final cloud = InMemoryAttachmentBackend();
+      final uploader = ZtAttachments(
+          appId: 'notes',
+          userId: 'user-1',
+          backend: cloud,
+          cache: InMemoryAttachmentCache());
+      final photo = Uint8List.fromList(List.generate(300, (i) => i % 200));
+      final ref = await uploader.put(photo);
+      await uploader.flush();
+      await engine.save('a', {
+        'files': [ref.toJson()],
+      });
+
+      // This device never opened the photo.
+      final accountFiles = ZtAttachments(
+          appId: 'notes',
+          userId: 'user-1',
+          backend: cloud,
+          cache: InMemoryAttachmentCache());
+      final deviceCache = InMemoryAttachmentCache();
+      final deviceFiles = ZtAttachments(
+          appId: 'notes',
+          userId: ztLocalOwnerId,
+          backend: const LocalOnlyAttachmentBackend(),
+          cache: deviceCache);
+
+      await LocalDataMover.toDevice(
+              from: accountStore,
+              into: local,
+              readFile: accountFiles.readSealed,
+              intoFiles: deviceFiles)
+          .move();
+
+      expect(await deviceFiles.read(ref), photo);
+    });
+
+    test('a file that cannot be fetched stops the copy', () async {
+      final ref = await ZtAttachments(
+              appId: 'notes',
+              userId: 'user-1',
+              backend: InMemoryAttachmentBackend(),
+              cache: InMemoryAttachmentCache())
+          .put(Uint8List.fromList([1, 2, 3]));
+      await engine.save('a', {
+        'files': [ref.toJson()],
+      });
+      final offline = ZtAttachments(
+          appId: 'notes',
+          userId: 'user-1',
+          backend: InMemoryAttachmentBackend(),
+          cache: InMemoryAttachmentCache());
+
+      await expectLater(
+          LocalDataMover.toDevice(
+                  from: accountStore,
+                  into: local,
+                  readFile: offline.readSealed,
+                  intoFiles: ZtAttachments(
+                      appId: 'notes',
+                      userId: ztLocalOwnerId,
+                      backend: const LocalOnlyAttachmentBackend(),
+                      cache: InMemoryAttachmentCache()))
+              .move(),
+          throwsA(isA<AttachmentNotFound>()));
+      expect(await local.get('a'), isNull,
+          reason: 'the item is not copied without its file');
+    });
+  });
+
   test('adopting a file again still uploads it', () async {
     const id = '0123456789abcdef0123456789abcdef';
     final cache = InMemoryAttachmentCache();
