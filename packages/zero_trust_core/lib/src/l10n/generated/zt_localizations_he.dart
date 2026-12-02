@@ -778,6 +778,12 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String get taglineMessages => 'הודעות טקסט וצ\'אט פרטי';
 
   @override
+  String get taglineWallet => 'הכרטיסים והמסמכים שלך, מוצפנים';
+
+  @override
+  String get taglineMail => 'דואר פרטי לכל החשבונות שלך';
+
+  @override
   String planName(String name) {
     return 'תוכנית: $name';
   }

@@ -392,6 +392,8 @@
   "taglinePrivacy": "A privacy check-up for your phone",
   "taglineDoctor": "A check-up for a device that misbehaves",
   "taglineMessages": "Texts and private chat",
+  "taglineWallet": "Your cards and documents, encrypted",
+  "taglineMail": "Private email for all your accounts",
   "planName": "Plan: {name}",
   "@planName": {
     "description": "Settings row: the account's plan, e.g. 'Plan: Free'",

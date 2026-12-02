@@ -1346,6 +1346,18 @@ abstract class ZtLocalizations {
   /// **'Texts and private chat'**
   String get taglineMessages;
 
+  /// No description provided for @taglineWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cards and documents, encrypted'**
+  String get taglineWallet;
+
+  /// No description provided for @taglineMail.
+  ///
+  /// In en, this message translates to:
+  /// **'Private email for all your accounts'**
+  String get taglineMail;
+
   /// Settings row: the account's plan, e.g. 'Plan: Free'
   ///
   /// In en, this message translates to:

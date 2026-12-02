@@ -200,10 +200,11 @@ void main() {
     }
     // Not out yet.
     expect(find.text('Zero-Trust Authenticator'), findsNothing);
-    expect(find.text('Zero-Trust Doctor'), findsNothing);
+    expect(find.text('Zero-Trust Mail'), findsNothing);
+    expect(find.text('Zero-Trust Wallet'), findsNothing);
+    // No app is on Google Play yet: the website's install page.
     await tester.tap(find.text('Zero-Trust Contacts'));
-    expect(opened.single.toString(),
-        'https://play.google.com/store/apps/details?id=dev.sagron.zerotrustcontacts');
+    expect(opened.single.toString(), 'https://zerotrust.bz/install/#contacts');
 
     // Every app on its own line, in the suite's order, each with its
     // tagline under it.
@@ -216,7 +217,10 @@ void main() {
         expect(rect.top, greaterThan(previous.bottom), reason: app.name);
         expect(rect.left, previous.left, reason: app.name);
       }
-      final line = find.textContaining(' · same account');
+      // ZT Doctor has no account, so its line is the tagline alone.
+      final line = app.hasAccount
+          ? find.textContaining(' · same account')
+          : find.text(app.tagline);
       final tagline = tester.getRect(find.descendant(
           of: find.ancestor(of: title.last, matching: find.byType(ListTile)),
           matching: line));
@@ -230,8 +234,7 @@ void main() {
     expect(find.text('Medications, doses and reminders · same account'),
         findsOneWidget);
     await tester.tap(find.text('Zero-Trust Clock'));
-    expect(opened.last.toString(),
-        'https://play.google.com/store/apps/details?id=dev.sagron.zerotrustclock');
+    expect(opened.last.toString(), 'https://zerotrust.bz/install/#clock');
 
     // No wallpaper palette in tests (as on iOS): the switch is hidden.
     expect(find.text('Use wallpaper colours'), findsNothing);

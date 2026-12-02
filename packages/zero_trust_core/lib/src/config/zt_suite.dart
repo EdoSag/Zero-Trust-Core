@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'zt_install_channel.dart';
+
 /// One app of the Zero-Trust suite: its id, name, accent and store ids.
 /// The single list every app uses for the brand look and for "Other
 /// Zero-Trust apps" in settings.
@@ -13,6 +15,7 @@ class ZtSuiteApp {
     required this.androidPackage,
     this.available = true,
     this.hasAccount = true,
+    this.onPlay = false,
   });
 
   /// Same as `ZtAppConfig.appId`.
@@ -41,10 +44,31 @@ class ZtSuiteApp {
   /// and "Other Zero-Trust apps" does not say "same account" under it.
   final bool hasAccount;
 
+  /// True once the app's Google Play listing is live. Until then a link to
+  /// the app goes to its install page on the website, even from a Play
+  /// build. Same as `onPlay` in the website's `apps-data.js`.
+  final bool onPlay;
+
   String get fullName => 'Zero-Trust $name';
 
   Uri get playStoreUrl => Uri.https(
       'play.google.com', '/store/apps/details', {'id': androidPackage});
+
+  /// The app's install page on the website: the APK from GitHub releases,
+  /// its checksum, and the store links once there are any.
+  Uri get installUrl => Uri(
+        scheme: 'https',
+        host: 'zerotrust.bz',
+        path: '/install/',
+        fragment: appId,
+      );
+
+  /// Where "Other Zero-Trust apps" sends people from a build of [channel]:
+  /// the Play listing from a Play build once the app is on Play, otherwise
+  /// the website's install page. The page only offers downloads; payment
+  /// links are never on it, so it is fine for store builds too.
+  Uri storeUrl(ZtInstallChannel channel) =>
+      channel == ZtInstallChannel.play && onPlay ? playStoreUrl : installUrl;
 
   /// Opens the app when installed (Android `market://` falls back to the
   /// store app otherwise).
@@ -209,6 +233,16 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const wallet = ZtSuiteApp(
+    appId: 'wallet',
+    name: 'Wallet',
+    tagline: 'Your cards and documents, encrypted',
+    icon: Icons.account_balance_wallet_outlined,
+    accent: Color(0xFFCA8A04), // gold
+    androidPackage: 'dev.sagron.zerotrustwallet',
+    available: false, // not out yet
+  );
+
   static const assist = ZtSuiteApp(
     appId: 'assist',
     name: 'Assist',
@@ -216,7 +250,6 @@ abstract final class ZtSuite {
     icon: Icons.auto_awesome_outlined,
     accent: Color(0xFFD946EF), // fuchsia
     androidPackage: 'dev.sagron.zerotrustassist',
-    available: false, // not out yet
   );
 
   static const privacy = ZtSuiteApp(
@@ -226,7 +259,6 @@ abstract final class ZtSuite {
     icon: Icons.shield_outlined,
     accent: Color(0xFF64748B), // slate
     androidPackage: 'dev.sagron.zerotrustprivacy',
-    available: false, // not out yet
   );
 
   static const messages = ZtSuiteApp(
@@ -236,6 +268,15 @@ abstract final class ZtSuite {
     icon: Icons.chat_bubble_outline,
     accent: Color(0xFF22C55E), // green
     androidPackage: 'dev.sagron.zerotrustmessages',
+  );
+
+  static const mail = ZtSuiteApp(
+    appId: 'mail',
+    name: 'Mail',
+    tagline: 'Private email for all your accounts',
+    icon: Icons.mail_outline,
+    accent: Color(0xFF06B6D4), // cyan
+    androidPackage: 'dev.sagron.zerotrustmail',
     available: false, // not out yet
   );
 
@@ -246,7 +287,6 @@ abstract final class ZtSuite {
     icon: Icons.troubleshoot,
     accent: Color(0xFF84CC16), // lime
     androidPackage: 'dev.sagron.zerotrustdoctor',
-    available: false, // not out yet
     hasAccount: false,
   );
 
@@ -260,6 +300,7 @@ abstract final class ZtSuite {
     browser,
     phone,
     messages,
+    mail,
     time,
     quests,
     camera,
@@ -270,6 +311,7 @@ abstract final class ZtSuite {
     meds,
     keyboard,
     authenticator,
+    wallet,
     assist,
     privacy,
     doctor,
