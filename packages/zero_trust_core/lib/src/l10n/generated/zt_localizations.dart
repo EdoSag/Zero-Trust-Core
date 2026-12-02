@@ -2503,6 +2503,36 @@ abstract class ZtLocalizations {
   /// In en, this message translates to:
   /// **'You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in.'**
   String get localDataProtection;
+
+  /// No description provided for @keepCopyQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a copy on this device?'**
+  String get keepCopyQuestion;
+
+  /// No description provided for @keepCopyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep using this app after signing out, with a copy of your data on this device. The copy is not synced. Your account keeps everything, and signing in again brings the two together.'**
+  String get keepCopyBody;
+
+  /// No description provided for @keepCopyAndSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a copy and sign out'**
+  String get keepCopyAndSignOut;
+
+  /// No description provided for @keepingACopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copying your data to this device'**
+  String get keepingACopy;
+
+  /// No description provided for @keepCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy everything to this device, so you are still signed in. Check your connection and try again.'**
+  String get keepCopyFailed;
 }
 
 class _ZtLocalizationsDelegate extends LocalizationsDelegate<ZtLocalizations> {

@@ -101,6 +101,12 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Not during the first build: providers can't change while widgets do.
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(ztLocalModeOfferedProvider.notifier).set(_allowLocal);
+      }
+    });
     ref.read(ztHadAccountProvider).read().then((had) {
       if (mounted) setState(() => _hadAccount = had);
     });

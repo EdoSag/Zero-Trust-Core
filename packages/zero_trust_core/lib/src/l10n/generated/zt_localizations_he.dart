@@ -1531,4 +1531,21 @@ class ZtLocalizationsHe extends ZtLocalizations {
   @override
   String get localDataProtection =>
       'האפליקציה בשימוש בלי חשבון, ולכן הנתונים שלך נמצאים רק במכשיר הזה. הם מוצפנים במפתח שנוצר במכשיר ונשמר במאגר המפתחות המאובטח שלו; המפתח לעולם לא יוצא ממנו. אם המכשיר אובד או מתאפס, הנתונים אובדים, אלא אם ייצאת אותם או התחברת.';
+
+  @override
+  String get keepCopyQuestion => 'לשמור עותק במכשיר הזה?';
+
+  @override
+  String get keepCopyBody =>
+      'אפשר להמשיך להשתמש באפליקציה אחרי ההתנתקות, עם עותק של הנתונים במכשיר הזה. העותק לא מסונכרן. החשבון שלך שומר הכול, והתחברות מחדש מאחדת בין השניים.';
+
+  @override
+  String get keepCopyAndSignOut => 'לשמור עותק ולהתנתק';
+
+  @override
+  String get keepingACopy => 'מעתיקים את הנתונים למכשיר הזה';
+
+  @override
+  String get keepCopyFailed =>
+      'לא הצלחנו להעתיק הכול למכשיר הזה, ולכן לא התנתקת. כדאי לבדוק את החיבור ולנסות שוב.';
 }
