@@ -122,8 +122,22 @@ final ztSyncEngineProvider = FutureProvider<ItemSyncEngine>((ref) async {
   final backend = ref.watch(ztLocalVaultOpenProvider)
       ? const LocalOnlySyncBackend()
       : ref.watch(ztSyncBackendProvider);
+  final local = ref.watch(ztLocalVaultOpenProvider);
   final store = await ref.watch(ztLocalStoreProvider.future);
-  final deviceId = await ref.watch(ztDeviceIdProvider.future);
+  String deviceId;
+  if (local) {
+    // A device with no key store (some Linux desktops) has nowhere to keep
+    // an install id. Data kept on this device only never reaches a server,
+    // where the id matters, so a fixed one does. Read directly: a failing
+    // provider would be retried for a long while first.
+    try {
+      deviceId = await loadOrCreateDeviceId(ref.watch(ztDeviceIdStoreProvider));
+    } on Object {
+      deviceId = ztLocalOwnerId;
+    }
+  } else {
+    deviceId = await ref.watch(ztDeviceIdProvider.future);
+  }
   if (disposed) throw const VaultIsLocked();
   final engine = await ItemSyncEngine.fromVault(
     appId: appId,

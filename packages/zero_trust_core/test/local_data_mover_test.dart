@@ -154,4 +154,21 @@ void main() {
     expect(await cloud.download(accountAttachments.pathOf(ref.id)),
         accountFiles.files[ref.id]);
   });
+
+  test('adopting a file again still uploads it', () async {
+    const id = '0123456789abcdef0123456789abcdef';
+    final cache = InMemoryAttachmentCache();
+    final cloud = InMemoryAttachmentBackend();
+    final files = ZtAttachments(
+        appId: 'notes', userId: 'user-1', backend: cloud, cache: cache);
+    final sealed = Uint8List.fromList([1, 2, 3]);
+    // A move cut short after the file was written, before it was queued.
+    await cache.write(id, sealed);
+    expect(await cache.pendingUploads(), isEmpty);
+
+    await files.adoptSealed(id, sealed);
+    await files.flush();
+
+    expect(await cloud.download(files.pathOf(id)), sealed);
+  });
 }

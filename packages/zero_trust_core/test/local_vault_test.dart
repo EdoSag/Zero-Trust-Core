@@ -96,6 +96,29 @@ void main() {
     expect((await vault().unlock())!.dek, dek, reason: 'nothing changed');
   });
 
+  test('a passcode set while the key store was away is not undone by it',
+      () async {
+    final dek = Uint8List.fromList((await vault().create()).dek);
+    // The key store drops out (a keyring that isn't running); the new
+    // passcode can only go to the file, and the old bare key can't be
+    // removed.
+    final oldEntry = keys.value;
+    keys.available = false;
+    await vault().setPasscode(dek, 'tea-1234');
+    keys.available = true;
+    keys.value = oldEntry; // a real key store that is away deletes nothing
+
+    expect(await vault().lock(), LocalVaultLock.passcode);
+    await expectLater(vault().unlock(), throwsA(isA<WrongPasscode>()));
+    expect((await vault().unlock(passcode: 'tea-1234'))!.dek, dek);
+
+    // The next change lands in the key store and wins from there.
+    await vault().setPasscode(dek, 'new-5678');
+    await expectLater(
+        vault().unlock(passcode: 'tea-1234'), throwsA(isA<WrongPasscode>()));
+    expect((await vault().unlock(passcode: 'new-5678'))!.dek, dek);
+  });
+
   test('with a screen lock the device asks; cancelling opens nothing',
       () async {
     final dek = Uint8List.fromList((await vault().create()).dek);

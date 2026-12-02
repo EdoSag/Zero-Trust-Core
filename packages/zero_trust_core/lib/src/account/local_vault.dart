@@ -269,8 +269,14 @@ class LocalVault {
   static final List<int> _aad = utf8.encode('zt/local-dek/v1');
   static const _kekInfo = 'zt/local-kek/v1';
 
+  /// The stored key entry. Normally only one place holds one. When both do
+  /// (the key store was unreachable while the key was stored again, so the
+  /// older entry couldn't be removed), the one written last is the vault's:
+  /// an older entry must never bring back a passcode that was changed, or
+  /// open a vault that has since been given one.
   Future<({LocalVaultKeyStore store, Map<String, Object?> entry})?>
       _entry() async {
+    ({LocalVaultKeyStore store, Map<String, Object?> entry})? best;
     for (final store in [_keys, if (_fallback != null) _fallback]) {
       final String? raw;
       try {
@@ -283,12 +289,27 @@ class LocalVault {
       try {
         final json = (jsonDecode(raw) as Map).cast<String, Object?>();
         if (json['v'] != 1) continue;
-        return (store: store, entry: json);
+        // On a tie the file wins: it only gets an entry of its own when
+        // the key store couldn't be seen, so couldn't be counted past.
+        if (best == null || _writtenAt(json) >= _writtenAt(best.entry)) {
+          best = (store: store, entry: json);
+        }
       } on Object {
         continue;
       }
     }
-    return null;
+    return best;
+  }
+
+  static int _writtenAt(Map<String, Object?> entry) =>
+      entry['at'] is int ? entry['at']! as int : 0;
+
+  /// A time for a new entry that is later than any entry already stored.
+  Future<int> _nextWrittenAt() async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final found = await _entry();
+    final last = found == null ? 0 : _writtenAt(found.entry);
+    return now > last ? now : last + 1;
   }
 
   /// Whether this device holds a local vault's key (so there may be data
@@ -338,9 +359,11 @@ class LocalVault {
 
   Future<void> _store(Uint8List dek, String? passcode) async {
     final keyStore = await keyStoreAvailable();
+    final at = await _nextWrittenAt();
     if (passcode == null) {
       if (!keyStore) throw const LocalVaultNeedsPasscode();
-      await _keys.write(jsonEncode({'v': 1, 'dek': ZtBase64.encode(dek)}));
+      await _keys
+          .write(jsonEncode({'v': 1, 'at': at, 'dek': ZtBase64.encode(dek)}));
       // A bare key is never left beside a sealed one.
       await _deleteQuietly(_fallback);
       return;
@@ -352,6 +375,7 @@ class LocalVault {
     try {
       value = jsonEncode({
         'v': 1,
+        'at': at,
         'sealed': ZtBase64.encode(await SealedBox.seal(dek, kek, aad: _aad)),
         'salt': ZtBase64.encode(salt),
         'kdf': params.toJson(),
@@ -362,7 +386,9 @@ class LocalVault {
     final target = keyStore ? _keys : _fallback;
     if (target == null) throw const LocalVaultNeedsPasscode();
     await target.write(value);
-    if (!identical(target, _fallback)) await _deleteQuietly(_fallback);
+    // The other place's entry is now the older one: removed when it can
+    // be, ignored by [_entry] when it can't.
+    await _deleteQuietly(identical(target, _fallback) ? _keys : _fallback);
   }
 
   static Future<void> _deleteQuietly(LocalVaultKeyStore? store) async {
