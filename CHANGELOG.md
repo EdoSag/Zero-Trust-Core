@@ -31,7 +31,10 @@ keys, stores and sync work exactly as in 1.2.0.
   account in the app, a secondary one otherwise). New
   `ZtLocalUnlockScreen`, `ZtMoveToAccountScreen`, `ztChoosePasscode`, and
   `ZtAccountGate`, which routes between all of them and the app the same
-  way everywhere, for both ways of using it.
+  way everywhere, for both ways of using it. Its `signedOutBuilder` puts
+  an app's own first screen (an intro, or an explanation of why the app
+  needs an account) in front of sign-in, and `beforeOpen` lets an app
+  derive more from the account key before the vault opens.
 - **Signing in later moves the data.** After an account unlocks on a
   device that holds a local vault, `ZtMoveToAccountScreen` offers to move
   it: items are saved into the account's store with their edit times and

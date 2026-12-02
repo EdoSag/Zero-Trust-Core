@@ -37,7 +37,12 @@ void main() {
 
   /// A fresh launch of the app on the same device: new widgets and
   /// providers, the same key store, preferences and stores.
-  Widget app({bool allowLocal = true, Widget? home}) => ProviderScope(
+  Widget app({
+    bool allowLocal = true,
+    Widget? home,
+    Future<void> Function(UnlockResult)? beforeOpen,
+  }) =>
+      ProviderScope(
         key: UniqueKey(),
         overrides: [
           accountServiceProvider.overrideWithValue(account),
@@ -73,6 +78,7 @@ void main() {
           theme: ZtTheme.light(),
           home: ZtAccountGate(
             allowLocal: allowLocal,
+            beforeOpen: beforeOpen,
             passwordResetRedirectTo: 'app://reset',
             home: (_) => home ?? const Scaffold(body: Text('HOME')),
           ),
@@ -205,6 +211,22 @@ void main() {
 
     expect(find.text('Use without an account'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
+
+  testWidgets('beforeOpen sees the key, and which kind it is, before the app',
+      (tester) async {
+    final seen = <bool>[];
+    await tester.pumpWidget(app(beforeOpen: (result) async {
+      expect(result.dek.any((b) => b != 0), isTrue);
+      seen.add(result.local);
+    }));
+    await settle(tester);
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(seen, [true]);
+    expect(find.text('HOME'), findsOneWidget);
   });
 
   testWidgets('account users are routed as before', (tester) async {

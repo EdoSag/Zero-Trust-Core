@@ -41,6 +41,7 @@ class ZtAccountGate extends ConsumerStatefulWidget {
     this.onSignedOut,
     this.onLeavingScreen,
     this.signedOutBuilder,
+    this.beforeOpen,
   });
 
   final WidgetBuilder home;
@@ -69,6 +70,13 @@ class ZtAccountGate extends ConsumerStatefulWidget {
   /// that first explains why it needs an account (ZT Family). It receives
   /// the sign-in screen to show when the person continues.
   final Widget Function(BuildContext context, Widget signIn)? signedOutBuilder;
+
+  /// Runs with the key in hand just before the vault opens (and before a
+  /// new recovery key is shown), for an app that derives more from the
+  /// account key (ZT Tasks: the keys of the apps it links to). It must not
+  /// keep or zero `result.dek`. Check `result.local`: a key for data kept
+  /// on this device only opens nothing in the account.
+  final Future<void> Function(UnlockResult result)? beforeOpen;
 
   @override
   ConsumerState<ZtAccountGate> createState() => _ZtAccountGateState();
@@ -120,7 +128,19 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
     }
   }
 
-  void _onUnlocked(UnlockResult result) {
+  Future<void> _onUnlocked(UnlockResult result) async {
+    final beforeOpen = widget.beforeOpen;
+    if (beforeOpen != null) {
+      try {
+        await beforeOpen(result);
+      } on Object {
+        // The app goes without its extras; the vault still opens.
+      }
+      if (!mounted) {
+        result.dek.fillRange(0, result.dek.length, 0);
+        return;
+      }
+    }
     if (!result.local) unawaited(ref.read(ztHadAccountProvider).mark());
     ref.read(ztWantsSignInProvider.notifier).done();
     setState(() {
@@ -131,7 +151,7 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
       if (result.newRecoveryKey != null) _awaitingRecoveryKey = result;
     });
     if (result.newRecoveryKey == null) {
-      ref.read(vaultControllerProvider.notifier).open(result);
+      unawaited(ref.read(vaultControllerProvider.notifier).open(result));
     }
   }
 
