@@ -86,6 +86,14 @@ Upgrade notes:
   restores this app's part into a local vault. Newer changes on the device
   are kept. The row shows when the last backup was made. After a restore
   `ztSyncEngineProvider` is rebuilt, so screens built on it load again.
+- **Server limits for two account actions** (security audit 2026-12). The
+  `sign-in-handoff` function gives at most 40 sign-in tokens per account
+  per hour and 80 per day. `change-email` emails at most 3 codes per hour
+  and 10 per day, and asking for another code for the same address no
+  longer resets the 5 wrong guesses. Both answer 429 past the limit, which
+  `ztErrorMessage` shows as "Too many attempts". Needs the migration
+  `20261203090000_account_action_limits.sql` BEFORE the two functions are
+  deployed again: without `zt_rate_allow` they refuse every call.
 
 ## 1.2.0
 

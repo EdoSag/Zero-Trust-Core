@@ -5,6 +5,10 @@
 // POST {"action": "start", "new_email": "..."}
 //   Emails a 6-digit code to the new address (valid 15 minutes). 204;
 //   409 when the address already has an account; 400 when it isn't valid.
+//   429 after 3 codes in an hour or 10 in a day, or when the codes for
+//   this address were already guessed wrong 5 times (asking again for the
+//   same address doesn't reset the count; it clears a day after the last
+//   code expired).
 //
 // POST {"action": "finish", "code": "123456", "auth_secret": "..."}
 //   With the right code, switches the email AND the Supabase password (the
@@ -24,6 +28,7 @@ import {
 } from "../_shared/email_change_email.ts";
 import { escapeHtml, secondsSincePasswordSignIn, sendMail } from "../_shared/mail.ts";
 import {
+  carriedAttempts,
   CODE_MINUTES,
   codeHash,
   isAuthSecret,
@@ -31,6 +36,8 @@ import {
   MAX_ATTEMPTS,
   newCode,
   normalizeEmail,
+  STARTS_PER_DAY,
+  STARTS_PER_HOUR,
 } from "./email_change.ts";
 
 const text = (status: number, body: string) => new Response(body, { status });
@@ -65,13 +72,26 @@ Deno.serve(withSessionCors(async (req) => {
     const { data: taken, error: takenError } = await admin.rpc("zt_email_in_use", { p_email: email });
     if (takenError) return text(500, "Try again");
     if (taken) return text(409, "That email already has an account");
+    const { data: previous, error: previousError } = await admin.from("zt_email_changes")
+      .select("new_email, attempts").eq("user_id", user.id).maybeSingle();
+    if (previousError) return text(500, "Try again");
+    const attempts = carriedAttempts(previous, email);
+    if (attempts >= MAX_ATTEMPTS) return text(429, "Too many wrong codes. Try again tomorrow");
+    const { data: allowed, error: limitError } = await admin.rpc("zt_rate_allow", {
+      p_user_id: user.id,
+      p_action: "email_change_start",
+      p_per_hour: STARTS_PER_HOUR,
+      p_per_day: STARTS_PER_DAY,
+    });
+    if (limitError) return text(500, "Try again");
+    if (allowed !== true) return text(429, "Too many codes. Try again later");
     const code = newCode();
     const { error: saveError } = await admin.from("zt_email_changes").upsert({
       user_id: user.id,
       new_email: email,
       code_hash: await codeHash(user.id, code),
       expires_at: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(),
-      attempts: 0,
+      attempts,
     });
     if (saveError) return text(500, "Try again");
     try {
