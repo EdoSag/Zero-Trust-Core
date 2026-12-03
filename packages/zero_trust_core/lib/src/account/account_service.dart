@@ -45,6 +45,17 @@ class KeyMismatch implements Exception {
   String toString() => 'KeyMismatch';
 }
 
+/// The server's key row asks for fewer password-stretching rounds than
+/// this app ever uses. A real account never has that: its rounds were set
+/// by an app. Only a server that was tampered with would lower them, to
+/// make the password cheap to guess from what the app sends back. Nothing
+/// is derived or unlocked.
+class WeakKeySettings implements Exception {
+  const WeakKeySettings();
+  @override
+  String toString() => 'WeakKeySettings';
+}
+
 /// Sign-up worked and Supabase emailed a confirmation link. The user opens
 /// it, then signs in; that first sign-in creates the keys and shows the
 /// recovery key.
@@ -167,6 +178,8 @@ class AccountService {
     StoredKeys? keys;
     try {
       keys = await _fetchKeys().timeout(onlineTimeout);
+    } on WeakKeySettings {
+      rethrow;
     } on Object {
       keys = await _cachedKeys();
       if (keys == null) rethrow;
@@ -187,6 +200,9 @@ class AccountService {
     try {
       fresh = await _fetchKeys().timeout(onlineTimeout);
       reached = true;
+    } on WeakKeySettings {
+      // Not "offline": the device's copy must not paper over it.
+      rethrow;
     } on Object {
       // Offline or slow: the device's copy is used, as before.
     }
@@ -640,6 +656,7 @@ class AccountService {
   }) async {
     final profile = await _backend.fetchProfile();
     final keys = profile?.keys;
+    if (keys != null) _checkRounds(keys);
 
     if (keys == null) {
       if (profile?.legacySalt != null) throw const KeyMismatch();
@@ -738,6 +755,7 @@ class AccountService {
   }
 
   Future<UnlockResult> _unlock(String password, StoredKeys keys) async {
+    _checkRounds(keys);
     try {
       final dek = await KeyHierarchy.unlockWithPassword(
           password: password, stored: _wrapped(keys));
@@ -768,10 +786,29 @@ class AccountService {
     // another account, and must not be cached under that account.
     final userId = _backend.currentUserId;
     final keys = (await _backend.fetchProfile())?.keys;
+    if (keys != null) _checkRounds(keys);
     if (keys != null && userId != null && userId == _backend.currentUserId) {
       await _cacheKeys(userId, keys);
     }
     return keys;
+  }
+
+  /// The fewest rounds an honest key row can name: what this app writes
+  /// ([params]) or wrote before ([previousParams], [legacyParams]).
+  int get _minimumRounds => [params, ...previousParams, legacyParams]
+      .map((p) => p.iterations)
+      .reduce((a, b) => a < b ? a : b);
+
+  /// Refuses a key row with too few rounds before anything is derived
+  /// from the password with it, or kept as this device's copy.
+  void _checkRounds(StoredKeys keys) {
+    for (final json in [keys.kdfParams, keys.pendingKdfParams]) {
+      if (json == null) continue;
+      final rounds = json['iter'];
+      if (rounds is! int || rounds < _minimumRounds) {
+        throw const WeakKeySettings();
+      }
+    }
   }
 
   Future<StoredKeys?> _cachedKeys() async {

@@ -926,5 +926,6 @@
   "@lastBackedUp": {"placeholders": {"date": {"type": "String"}}},
   "allowScreenshots": "Allow screenshots",
   "allowScreenshotsOff": "Off: this app is hidden from screenshots, screen recordings and the recent apps view.",
+  "errWeakKeySettings": "The server sent key settings that are weaker than this app allows, so nothing was unlocked. Your data is safe. Please contact support.",
   "allowScreenshotsOn": "On: screenshots and screen recordings can show this app."
 }

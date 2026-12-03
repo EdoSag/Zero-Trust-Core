@@ -1580,6 +1580,10 @@ class ZtLocalizationsHe extends ZtLocalizations {
       'כבוי: האפליקציה מוסתרת מצילומי מסך, מהקלטות מסך ומתצוגת האפליקציות האחרונות.';
 
   @override
+  String get errWeakKeySettings =>
+      'השרת שלח הגדרות מפתח חלשות ממה שהאפליקציה מרשה, ולכן דבר לא נפתח. המידע שלכם בטוח. כדאי לפנות לתמיכה.';
+
+  @override
   String get allowScreenshotsOn =>
       'פעיל: צילומי מסך והקלטות מסך יכולים להציג את האפליקציה.';
 }

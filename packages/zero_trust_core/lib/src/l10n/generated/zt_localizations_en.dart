@@ -1582,6 +1582,10 @@ class ZtLocalizationsEn extends ZtLocalizations {
       'Off: this app is hidden from screenshots, screen recordings and the recent apps view.';
 
   @override
+  String get errWeakKeySettings =>
+      'The server sent key settings that are weaker than this app allows, so nothing was unlocked. Your data is safe. Please contact support.';
+
+  @override
   String get allowScreenshotsOn =>
       'On: screenshots and screen recordings can show this app.';
 }
