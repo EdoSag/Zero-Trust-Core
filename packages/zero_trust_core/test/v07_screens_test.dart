@@ -273,6 +273,31 @@ void main() {
     expect(find.textContaining('hidden from screenshots'), findsOneWidget);
   });
 
+  testWidgets('settings: the screenshot switch is there without an account',
+      (tester) async {
+    const channel = MethodChannel('bz.zerotrust.core/screen_guard');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var allowed = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setAllowScreenshots') {
+        allowed = (call.arguments as Map)['allow'] as bool;
+      }
+      return {'on': !allowed, 'default': true};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(
+        app(ZtSettingsPage(onSignedOut: () {}, accountOptional: true)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Allow screenshots'), 100);
+    final tile = find.widgetWithText(SwitchListTile, 'Allow screenshots');
+    expect(tester.getRect(tile).top,
+        greaterThan(tester.getRect(find.text('Appearance')).bottom));
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(allowed, isTrue);
+  });
+
   testWidgets('settings: the screenshot switch is hidden without the guard',
       (tester) async {
     await account.signUp(email: email, password: strong);

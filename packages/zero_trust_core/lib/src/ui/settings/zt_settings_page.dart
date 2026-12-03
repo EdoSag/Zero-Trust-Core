@@ -219,6 +219,7 @@ class ZtSettingsPage extends ConsumerWidget {
                   _pickAutoLock(context, ref, autoLock, false, local: true),
             ),
             const ZtLocalLockTiles(),
+            const _ScreenGuardTile(),
             ListTile(
               leading: const Icon(Icons.lock_outline),
               title: Text(ZtL10n.of(context).lockNow),
@@ -367,6 +368,9 @@ class ZtSettingsPage extends ConsumerWidget {
             ),
           ),
           const _DynamicColorTile(),
+          // Screenshot protection covers the app with or without an
+          // account, so the switch stays when nobody is signed in.
+          if (signedOut) const _ScreenGuardTile(),
           if (backupSection.isNotEmpty ||
               fullBackup ||
               (onDataExported != null && !signedOut)) ...[

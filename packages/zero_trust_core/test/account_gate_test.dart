@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
@@ -413,10 +412,18 @@ void main() {
       expect(keys.value, isNotNull);
 
       // Next launch: no account, and the app opens on the copy.
+      const guard = MethodChannel('bz.zerotrust.core/screen_guard');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+          guard, (call) async => {'on': true, 'default': true});
+      addTearDown(() => messenger.setMockMethodCallHandler(guard, null));
       await tester.pumpWidget(app(home: ZtSettingsPage(onSignedOut: () {})));
       await settle(tester);
       expect(find.text('On this device only'), findsOneWidget);
       expect((vaultOf(tester) as VaultUnlocked).local, isTrue);
+      // Screenshot protection can be changed without an account too.
+      expect(
+          find.text('Allow screenshots', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('"Sign out" alone keeps nothing on the device', (tester) async {
