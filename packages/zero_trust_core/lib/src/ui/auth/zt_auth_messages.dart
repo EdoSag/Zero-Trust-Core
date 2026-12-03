@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthException, PostgrestException, StorageException;
+    show
+        AuthException,
+        FunctionException,
+        PostgrestException,
+        StorageException;
 import 'package:zt_crypto/zt_crypto.dart' show AttachmentCorrupt;
 
 import '../../account/account_backend.dart';
@@ -68,6 +72,8 @@ String ztErrorMessage(Object error) {
         _ when (int.tryParse(statusCode) ?? 0) >= 500 => l.errServerDown,
         _ => l.errGeneric,
       },
+    // An edge function's own limit (sign-in handoff, email-change codes).
+    FunctionException(status: 429) => l.errTooMany,
     PostgrestException(:final code) => switch (code) {
         '42501' || 'PGRST301' || 'PGRST303' => l.errSessionEnded,
         '429' => l.errTooMany,
