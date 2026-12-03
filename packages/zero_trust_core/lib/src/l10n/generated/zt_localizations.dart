@@ -2569,6 +2569,24 @@ abstract class ZtLocalizations {
   /// In en, this message translates to:
   /// **'Last backup: {date}. Nothing else holds a copy.'**
   String lastBackedUp(String date);
+
+  /// No description provided for @allowScreenshots.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow screenshots'**
+  String get allowScreenshots;
+
+  /// No description provided for @allowScreenshotsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: this app is hidden from screenshots, screen recordings and the recent apps view.'**
+  String get allowScreenshotsOff;
+
+  /// No description provided for @allowScreenshotsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On: screenshots and screen recordings can show this app.'**
+  String get allowScreenshotsOn;
 }
 
 class _ZtLocalizationsDelegate extends LocalizationsDelegate<ZtLocalizations> {

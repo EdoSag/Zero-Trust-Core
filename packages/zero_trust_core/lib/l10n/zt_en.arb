@@ -923,5 +923,8 @@
   "localBackupPasswordExplained": "The backup file is encrypted with this password. You need it to restore, and nobody can recover it for you.",
   "backupHasNothingForThisApp": "This backup has nothing for this app.",
   "lastBackedUp": "Last backup: {date}. Nothing else holds a copy.",
-  "@lastBackedUp": {"placeholders": {"date": {"type": "String"}}}
+  "@lastBackedUp": {"placeholders": {"date": {"type": "String"}}},
+  "allowScreenshots": "Allow screenshots",
+  "allowScreenshotsOff": "Off: this app is hidden from screenshots, screen recordings and the recent apps view.",
+  "allowScreenshotsOn": "On: screenshots and screen recordings can show this app."
 }

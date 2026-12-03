@@ -31,6 +31,7 @@ import '../auth/zt_auth_messages.dart';
 import '../auth/zt_password_strength.dart';
 import '../../platform/zt_capabilities.dart';
 import '../../platform/zt_platform.dart';
+import '../../platform/zt_screen_guard.dart';
 import '../../sync/zt_local_store.dart';
 import '../auth/zt_recovery_key_screen.dart';
 import '../../account/local_vault_providers.dart';
@@ -218,6 +219,7 @@ class ZtSettingsPage extends ConsumerWidget {
                   _pickAutoLock(context, ref, autoLock, false, local: true),
             ),
             const ZtLocalLockTiles(),
+            const _ScreenGuardTile(),
             ListTile(
               leading: const Icon(Icons.lock_outline),
               title: Text(ZtL10n.of(context).lockNow),
@@ -312,6 +314,7 @@ class ZtSettingsPage extends ConsumerWidget {
                     : _turnOffStayUnlocked(ref),
               ),
             const _BiometricTile(),
+            const _ScreenGuardTile(),
             ListTile(
               leading: const Icon(Icons.lock_outline),
               title: Text(ZtL10n.of(context).lockNow),
@@ -365,6 +368,9 @@ class ZtSettingsPage extends ConsumerWidget {
             ),
           ),
           const _DynamicColorTile(),
+          // Screenshot protection covers the app with or without an
+          // account, so the switch stays when nobody is signed in.
+          if (signedOut) const _ScreenGuardTile(),
           if (backupSection.isNotEmpty ||
               fullBackup ||
               (onDataExported != null && !signedOut)) ...[
@@ -961,6 +967,53 @@ class _DynamicColorTileState extends ConsumerState<_DynamicColorTile> {
       subtitle: Text(ZtL10n.of(context).matchYourPhonesThemeInsteadOf),
       value: ref.watch(ztDynamicColorProvider),
       onChanged: (on) => ref.read(ztDynamicColorProvider.notifier).set(on),
+    );
+  }
+}
+
+/// "Allow screenshots". While it is off the app stays out of screenshots,
+/// screen recordings and the recent-apps preview ([ZtScreenGuard]). Hidden
+/// where there is no such guard (everything but Android).
+class _ScreenGuardTile extends StatefulWidget {
+  const _ScreenGuardTile();
+
+  @override
+  State<_ScreenGuardTile> createState() => _ScreenGuardTileState();
+}
+
+class _ScreenGuardTileState extends State<_ScreenGuardTile> {
+  /// Null until known, and where the guard doesn't exist.
+  bool? _guarded;
+
+  @override
+  void initState() {
+    super.initState();
+    ZtScreenGuard.isOn().then((on) {
+      if (mounted) setState(() => _guarded = on);
+    });
+  }
+
+  Future<void> _set(bool allow) async {
+    setState(() => _guarded = !allow);
+    try {
+      await ZtScreenGuard.allowScreenshots(allow);
+    } on Object {
+      final now = await ZtScreenGuard.isOn();
+      if (mounted) setState(() => _guarded = now);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guarded = _guarded;
+    if (guarded == null) return const SizedBox.shrink();
+    final l = ZtL10n.of(context);
+    return SwitchListTile(
+      secondary: const Icon(Icons.screenshot_outlined),
+      title: Text(l.allowScreenshots),
+      subtitle: Text(guarded ? l.allowScreenshotsOff : l.allowScreenshotsOn),
+      value: !guarded,
+      onChanged: _set,
     );
   }
 }

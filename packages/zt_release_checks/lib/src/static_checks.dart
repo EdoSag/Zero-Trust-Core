@@ -87,6 +87,7 @@ List<CheckResult> runStaticChecks(Directory app, {required String appId}) {
             'or the local store is not encrypted.',
     ]),
     CheckResult('internet permission', _internetProblems(app)),
+    CheckResult('no Android backup', _backupProblems(app)),
     CheckResult('no secrets in git', _secretProblems(app)),
   ];
 }
@@ -182,6 +183,39 @@ List<String> _internetProblems(Directory app) {
         'android/app/src) has the INTERNET permission. Debug builds '
         'add it, release builds do not, so the released app cannot reach '
         'the server (Notes, 2026-11-09).',
+  ];
+}
+
+/// Android backs an app's files up to the person's Google account, and
+/// copies them to a new phone, unless the app says no. The databases are
+/// encrypted and their keys never leave the phone, so a restored app would
+/// arrive with data it cannot open, and plain files (preferences, caches)
+/// would be copied out. An app that must back something up (ZT Keyboard's
+/// dictionary) names exactly what, in rules for both the old and the new
+/// backup system.
+List<String> _backupProblems(Directory app) {
+  final manifest =
+      File(p.join(app.path, 'android/app/src/main/AndroidManifest.xml'));
+  // The internet check reports a missing manifest.
+  if (!manifest.existsSync()) return const [];
+  final tag = RegExp(r'<application\b[^>]*>', dotAll: true)
+      .firstMatch(manifest.readAsStringSync())
+      ?.group(0);
+  if (tag == null) return const [];
+  String? value(String name) =>
+      RegExp('android:$name\\s*=\\s*"([^"]*)"').firstMatch(tag)?.group(1);
+  if (value('allowBackup') == 'false') return const [];
+  if (value('fullBackupContent') != null &&
+      value('dataExtractionRules') != null) {
+    return const [];
+  }
+  return [
+    'android/app/src/main/AndroidManifest.xml: <application> needs '
+        'android:allowBackup="false". Without it Android copies the '
+        "app's files to Google's backup and to a new phone, where the "
+        'encrypted data arrives without its keys. To back up chosen '
+        'files only, set both android:fullBackupContent and '
+        'android:dataExtractionRules.',
   ];
 }
 
