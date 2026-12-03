@@ -1,11 +1,7 @@
 import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show
-        AuthException,
-        FunctionException,
-        PostgrestException,
-        StorageException;
+    show AuthException, FunctionException, PostgrestException, StorageException;
 import 'package:zt_crypto/zt_crypto.dart' show AttachmentCorrupt;
 
 import '../../account/account_backend.dart';
