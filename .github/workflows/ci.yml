@@ -232,6 +232,7 @@ jobs:
             -f tests/account_deletion_test.sql \
             -f tests/email_change_test.sql \
             -f tests/account_action_limits_test.sql \
+            -f tests/default_privileges_test.sql \
             -f tests/family_trip_shares_test.sql \
             -f tests/meeting_polls_test.sql
 

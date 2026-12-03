@@ -114,6 +114,20 @@ Upgrade notes:
   `android:dataExtractionRules`). **Upgrade note:** add
   `android:allowBackup="false"` before moving an app to this core, or its
   release checks fail.
+- **Database: no automatic grants** (security audit 2026-12; migration
+  `20261203100000_default_privileges.sql`). A new table or sequence in
+  `public` is no longer handed to `anon` and `authenticated` by default:
+  **a migration must grant what it creates**
+  (`grant select, insert, update, delete on public.x to authenticated;`).
+  The migration also takes back grants nobody used (TRUNCATE, REFERENCES
+  and TRIGGER for the API roles, every table grant of `anon` except
+  reading the plan and product lists, EXECUTE on trigger functions) and
+  limits the two oldest `profiles` policies to signed-in accounts. Nothing
+  an app does today changes. New functions are still open to everyone
+  until revoked (a Postgres default), so
+  `supabase/tests/default_privileges_test.sql` lists every function the
+  API roles may call: a new function fails CI until it is closed or added
+  to the list.
 
 ## 1.2.0
 
