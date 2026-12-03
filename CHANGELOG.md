@@ -1,7 +1,8 @@
 # Changelog
 
-Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
-an app must change.
+Apps depend on the core by the full commit of a release tag
+(`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
+Upgrade notes list what an app must change.
 
 ## 1.3.0
 
@@ -128,6 +129,20 @@ Upgrade notes:
   `supabase/tests/default_privileges_test.sql` lists every function the
   API roles may call: a new function fails CI until it is closed or added
   to the list.
+- **A key row with too few rounds is refused** (`WeakKeySettings`,
+  security audit 2026-12). The server's key row names the number of
+  password-stretching rounds. `AccountService` now refuses a row that
+  names fewer than this app ever writes (`params`, `previousParams`,
+  `legacyParams`; 600,000 in the apps) before anything is derived from
+  the password with it, at sign-in and at unlock, and does not fall back
+  to the device's copy. A tampered server can no longer make the password
+  cheap to guess. `ztErrorMessage` explains it. Nothing changes for real
+  accounts.
+- **Release check: the core is pinned by commit, not by tag**
+  (`zt_release_checks`). A tag can be moved to another commit. **Upgrade
+  note:** when an app moves to this core, write the pin as
+  `ref: <full commit sha>  # v1.3.0` for every core package; a `vX.Y.Z`
+  ref now fails the static checks.
 
 ## 1.2.0
 

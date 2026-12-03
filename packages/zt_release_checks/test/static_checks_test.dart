@@ -84,8 +84,10 @@ void main() {
     expect(_failures(_goodApp()), isEmpty);
   });
 
-  test('a release tag is an accepted pin', () {
-    expect(_failures(_goodApp(coreRef: 'v0.11.0')), isEmpty);
+  test('a release tag fails: a tag can be moved', () {
+    final problems = _failures(_goodApp(coreRef: 'v0.11.0'));
+    expect(problems.keys, ['core pinned to a fixed commit']);
+    expect(problems.values.single.single, contains('# v0.11.0'));
   });
 
   test('a branch pin fails', () {

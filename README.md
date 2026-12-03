@@ -53,7 +53,9 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: v1.1.0  # always pin a release tag; see CHANGELOG.md
+      # The full commit of a release tag (a tag can be moved, a commit
+      # cannot). Keep the tag in the comment; see CHANGELOG.md.
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.3.0
 ```
 
 ```dart
@@ -757,7 +759,7 @@ Android widgets in every app use the shared look in
 
 Work happens on `Dev`: pull requests target `Dev`, never `main`. A release is
 one `Dev` → `main` pull request, tagged `vX.Y.Z` on `main` afterwards. Apps
-depend on the core by tag; [CHANGELOG.md](CHANGELOG.md) says what an app must
+depend on the core by the full commit a release tag points to; [CHANGELOG.md](CHANGELOG.md) says what an app must
 change for each version. CI (`.github/workflows/ci.yml`) runs the tests above
 with Flutter 3.47.9.
 

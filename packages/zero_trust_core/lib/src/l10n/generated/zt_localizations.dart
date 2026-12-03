@@ -2582,6 +2582,12 @@ abstract class ZtLocalizations {
   /// **'Off: this app is hidden from screenshots, screen recordings and the recent apps view.'**
   String get allowScreenshotsOff;
 
+  /// No description provided for @errWeakKeySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent key settings that are weaker than this app allows, so nothing was unlocked. Your data is safe. Please contact support.'**
+  String get errWeakKeySettings;
+
   /// No description provided for @allowScreenshotsOn.
   ///
   /// In en, this message translates to:

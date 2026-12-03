@@ -123,10 +123,15 @@ List<String> _corePinProblems(YamlMap pubspec) {
     final ref = git is Map ? '${git['ref'] ?? ''}' : '';
     if (git == null) {
       problems.add('$name must be a git dependency on Zero-Trust-Core.');
-    } else if (!_fullSha.hasMatch(ref) && !_versionTag.hasMatch(ref)) {
-      problems.add('$name ref "$ref" can move. Pin a full commit SHA or a '
-          'release tag (v1.2.3) so a release builds the core it was tested '
-          'with.');
+    } else if (_versionTag.hasMatch(ref)) {
+      problems.add('$name is pinned to the tag "$ref". A tag can be moved '
+          'to another commit, so the next build could get a different core '
+          'without anyone changing this app. Pin the full commit SHA the '
+          'tag points to, and keep the tag name in a comment '
+          '(ref: <40-character sha>  # $ref).');
+    } else if (!_fullSha.hasMatch(ref)) {
+      problems.add('$name ref "$ref" can move. Pin the full commit SHA of '
+          'a core release so a release builds the core it was tested with.');
     }
   }
   if (!deps.containsKey('zero_trust_core')) {

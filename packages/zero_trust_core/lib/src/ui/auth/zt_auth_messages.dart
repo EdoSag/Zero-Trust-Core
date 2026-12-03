@@ -34,6 +34,7 @@ String ztErrorMessage(Object error) {
     EmailNotConfirmed() => l.errEmailNotConfirmed,
     EmailConfirmationSent(:final email) => l.errConfirmationSent(email),
     KeyMismatch() => l.errKeyMismatch,
+    WeakKeySettings() => l.errWeakKeySettings,
     WrongPasscode() => l.errWrongPasscode,
     LocalVaultKeyLost() => l.errLocalKeyLost,
     LocalVaultNeedsPasscode() => l.choosePasscodeNoKeyStore,
