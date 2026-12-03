@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
@@ -238,6 +238,48 @@ void main() {
 
     // No wallpaper palette in tests (as on iOS): the switch is hidden.
     expect(find.text('Use wallpaper colours'), findsNothing);
+  });
+
+  testWidgets('settings: screenshots are blocked until the person allows them',
+      (tester) async {
+    const channel = MethodChannel('bz.zerotrust.core/screen_guard');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var allowed = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setAllowScreenshots') {
+        allowed = (call.arguments as Map)['allow'] as bool;
+      }
+      return {'on': !allowed, 'default': true};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await account.signUp(email: email, password: strong);
+    await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Allow screenshots'), 100);
+    final tile = find.widgetWithText(SwitchListTile, 'Allow screenshots');
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    expect(find.textContaining('hidden from screenshots'), findsOneWidget);
+
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(allowed, isTrue);
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    expect(find.textContaining('can show this app'), findsOneWidget);
+
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(allowed, isFalse);
+    expect(find.textContaining('hidden from screenshots'), findsOneWidget);
+  });
+
+  testWidgets('settings: the screenshot switch is hidden without the guard',
+      (tester) async {
+    await account.signUp(email: email, password: strong);
+    await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Change password'), 100);
+    expect(find.text('Allow screenshots'), findsNothing);
   });
 
   testWidgets('settings: change password checks strength and breaches',

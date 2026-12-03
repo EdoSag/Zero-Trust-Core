@@ -1571,4 +1571,15 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String lastBackedUp(String date) {
     return 'גיבוי אחרון: $date. אין עותק בשום מקום אחר.';
   }
+
+  @override
+  String get allowScreenshots => 'לאפשר צילומי מסך';
+
+  @override
+  String get allowScreenshotsOff =>
+      'כבוי: האפליקציה מוסתרת מצילומי מסך, מהקלטות מסך ומתצוגת האפליקציות האחרונות.';
+
+  @override
+  String get allowScreenshotsOn =>
+      'פעיל: צילומי מסך והקלטות מסך יכולים להציג את האפליקציה.';
 }

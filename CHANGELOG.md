@@ -94,6 +94,26 @@ Upgrade notes:
   `ztErrorMessage` shows as "Too many attempts". Needs the migration
   `20261203090000_account_action_limits.sql` BEFORE the two functions are
   deployed again: without `zt_rate_allow` they refuse every call.
+- **Screenshot protection** (`ZtScreenGuard`, security audit 2026-12). On
+  Android the core can keep an app out of screenshots, screen recordings,
+  casts and the recent-apps preview (`FLAG_SECURE`). It is applied by the
+  core's Android plugin when the app starts, so an app needs no code. An
+  app that should be guarded before the person has chosen adds one line
+  inside `<application>` in its manifest:
+  `<meta-data android:name="bz.zerotrust.core.SCREEN_GUARD" android:value="true" />`.
+  Without the line the guard is off until the person turns it on.
+  `ZtSettingsPage` shows "Allow screenshots" under Security in every app,
+  so the person can always allow them or block them; the choice is kept
+  per app on the device. An activity that sets `FLAG_SECURE` itself keeps
+  it at start; an app that clears the flag at other moments (ZT Browser's
+  private tabs) should ask `ZtScreenGuard.isOn(context)` (Java) first.
+- **Release check: no Android backup** (`zt_release_checks`). The static
+  checks now fail an app whose main manifest leaves Android backup on:
+  `<application>` needs `android:allowBackup="false"`, or backup rules for
+  both backup systems (`android:fullBackupContent` and
+  `android:dataExtractionRules`). **Upgrade note:** add
+  `android:allowBackup="false"` before moving an app to this core, or its
+  release checks fail.
 
 ## 1.2.0
 

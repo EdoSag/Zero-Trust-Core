@@ -48,6 +48,9 @@ public final class ZtSignInHandoffPlugin
     private MethodChannel channel;
     private Context context;
     private ActivityPluginBinding activityBinding;
+    /** Screenshot protection: the plugin's second, unrelated job (one
+     * plugin class per package). */
+    private ZtScreenGuard screenGuard;
     /** Messages Dart hasn't taken yet (it may not be running yet). */
     private final List<Map<String, Object>> waiting = new ArrayList<>();
 
@@ -56,18 +59,22 @@ public final class ZtSignInHandoffPlugin
         context = binding.getApplicationContext();
         channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL);
         channel.setMethodCallHandler(this);
+        screenGuard = new ZtScreenGuard(context, binding.getBinaryMessenger());
     }
 
     @Override
     public void onDetachedFromEngine(FlutterPluginBinding binding) {
         if (channel != null) channel.setMethodCallHandler(null);
         channel = null;
+        if (screenGuard != null) screenGuard.dispose();
+        screenGuard = null;
     }
 
     @Override
     public void onAttachedToActivity(ActivityPluginBinding binding) {
         activityBinding = binding;
         binding.addOnNewIntentListener(this);
+        if (screenGuard != null) screenGuard.onActivity(binding.getActivity());
         take(binding.getActivity().getIntent());
     }
 
@@ -85,6 +92,7 @@ public final class ZtSignInHandoffPlugin
     public void onDetachedFromActivity() {
         if (activityBinding != null) activityBinding.removeOnNewIntentListener(this);
         activityBinding = null;
+        if (screenGuard != null) screenGuard.onActivity(null);
     }
 
     @Override

@@ -1573,4 +1573,15 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String lastBackedUp(String date) {
     return 'Last backup: $date. Nothing else holds a copy.';
   }
+
+  @override
+  String get allowScreenshots => 'Allow screenshots';
+
+  @override
+  String get allowScreenshotsOff =>
+      'Off: this app is hidden from screenshots, screen recordings and the recent apps view.';
+
+  @override
+  String get allowScreenshotsOn =>
+      'On: screenshots and screen recordings can show this app.';
 }

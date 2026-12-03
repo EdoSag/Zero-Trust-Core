@@ -13,6 +13,7 @@ Directory _goodApp({
   bool internet = true,
   String extraLock = '',
   String sharingRef = _sha,
+  String application = '<application android:allowBackup="false"/>',
 }) {
   final dir = Directory.systemTemp.createTempSync('zt_rc_');
   void write(String path, String text) {
@@ -65,6 +66,7 @@ const config = ZtAppConfig(
   write('android/app/src/main/AndroidManifest.xml', '''
 <manifest>
   ${internet ? '<uses-permission android:name="android.permission.INTERNET"/>' : ''}
+  $application
 </manifest>
 ''');
   addTearDown(() => dir.deleteSync(recursive: true));
@@ -135,6 +137,37 @@ void main() {
 
     manifest('full', internet);
     expect(_failures(app), isEmpty);
+  });
+
+  test('an app that leaves Android backup on fails', () {
+    for (final application in [
+      '<application android:label="x"></application>',
+      '<application android:allowBackup="true"></application>',
+      // Rules for only one of the two backup systems.
+      '<application android:allowBackup="true" '
+          'android:fullBackupContent="@xml/backup_rules"></application>',
+      '<application\n    android:label="x"\n    android:icon="@mipmap/i">'
+          '</application>',
+    ]) {
+      expect(_failures(_goodApp(application: application)).keys,
+          ['no Android backup'],
+          reason: application);
+    }
+  });
+
+  test('backup off, or rules for both backup systems, passes', () {
+    for (final application in [
+      '<application android:allowBackup="false"></application>',
+      '<application\n    android:label="x"\n    android:allowBackup = "false">'
+          '</application>',
+      '<application android:allowBackup="true" '
+          'android:fullBackupContent="@xml/backup_rules" '
+          'android:dataExtractionRules="@xml/data_extraction_rules">'
+          '</application>',
+    ]) {
+      expect(_failures(_goodApp(application: application)), isEmpty,
+          reason: application);
+    }
   });
 
   test('a wrong or unknown app id fails', () {
