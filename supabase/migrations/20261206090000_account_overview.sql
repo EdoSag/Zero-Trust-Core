@@ -83,13 +83,22 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       from public.vault_items v, me
      where v.user_id = me.id
      group by v.app),
-  files as (
-    select (storage.foldername(o.name))[2] as app,
-           count(*) as files,
-           coalesce(sum((o.metadata ->> 'size')::bigint), 0) as file_bytes
+  -- `<uid>/<app>/<file>`, or `<uid>/space_<space id>/<file>` for a shared
+  -- space's files, which count for the space's app ('shared' once the space
+  -- is gone).
+  own_files as (
+    select (storage.foldername(o.name))[2] as folder, o.metadata
       from storage.objects o, me
      where o.bucket_id = 'zt-attachments'
-       and (storage.foldername(o.name))[1] = me.id::text
+       and (storage.foldername(o.name))[1] = me.id::text),
+  files as (
+    select case when f.folder ~ '^space_[0-9a-f]{32}$'
+                then coalesce((select s.app from public.zt_spaces s
+                                where s.id = substr(f.folder, 7)::uuid), 'shared')
+                else f.folder end as app,
+           count(*) as files,
+           coalesce(sum((f.metadata ->> 'size')::bigint), 0) as file_bytes
+      from own_files f
      group by 1),
   apps as (
     select coalesce(i.app, f.app) as app,

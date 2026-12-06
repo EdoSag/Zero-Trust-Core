@@ -51,6 +51,8 @@ set session_replication_role = origin;
 insert into storage.buckets (id, name) values ('zt-attachments', 'zt-attachments') on conflict do nothing;
 insert into storage.objects (bucket_id, name, metadata) values
   ('zt-attachments', '00000000-0000-0000-0000-0000000000c1/gallery/p1', '{"size": 2000}'),
+  -- A file shared in the Family space counts for Family, not as an app.
+  ('zt-attachments', '00000000-0000-0000-0000-0000000000c1/space_5bace000000000000000000000000001/s1', '{"size": 500}'),
   ('zt-attachments', '00000000-0000-0000-0000-0000000000c2/gallery/p2', '{"size": 9000}');
 
 set role authenticated;
@@ -68,6 +70,7 @@ declare
   o jsonb := public.zt_my_account_overview();
   notes jsonb;
   gallery jsonb;
+  family jsonb;
 begin
   -- Sign-ins: the caller's three live ones, newest first, this one marked.
   assert (select count(*) from public.zt_my_sessions()) = 3, 'three live sign-ins';
@@ -81,6 +84,10 @@ begin
   assert (notes ->> 'items')::int = 2 and (notes ->> 'item_bytes')::int = 50, 'notes counted: ' || notes;
   select a into gallery from jsonb_array_elements(o -> 'apps') a where a ->> 'app' = 'gallery';
   assert (gallery ->> 'files')::int = 1 and (gallery ->> 'file_bytes')::int = 2000, 'own files only: ' || gallery;
+  select a into family from jsonb_array_elements(o -> 'apps') a where a ->> 'app' = 'family';
+  assert (family ->> 'files')::int = 1 and (family ->> 'file_bytes')::int = 500, 'space files by app: ' || family;
+  assert not exists (select 1 from jsonb_array_elements(o -> 'apps') a where a ->> 'app' like 'space_%'),
+    'no space folder shows as an app';
   assert jsonb_array_length(o -> 'spaces') = 1, 'only spaces the caller is in';
   assert (o -> 'spaces' -> 0 ->> 'members')::int = 2, 'members counted';
   assert jsonb_array_length(o -> 'invites') = 1, 'own unexpired invites only';
