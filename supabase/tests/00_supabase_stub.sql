@@ -8,6 +8,9 @@ do $$ begin
 end $$;
 create schema auth;
 create table auth.users (id uuid primary key, email text);
+-- Sign-ins, as GoTrue keeps them (the columns the migrations read).
+create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users(id) on delete cascade, created_at timestamptz, updated_at timestamptz, refreshed_at timestamp, not_after timestamptz, user_agent text, ip inet);
+create table auth.refresh_tokens (id bigserial primary key, token text, user_id text, session_id uuid references auth.sessions(id) on delete cascade);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
