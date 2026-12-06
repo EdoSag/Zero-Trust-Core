@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../account/local_vault.dart';
 import '../config/zt_app_config.dart';
-import '../core_providers.dart';
 import '../vault/vault_controller.dart';
 import 'device_id.dart';
 import 'item_sync_engine.dart';
@@ -39,11 +39,40 @@ final ztDeviceIdProvider = FutureProvider<String>(
 final ztSyncBackendProvider =
     Provider<SyncBackend>((ref) => SupabaseSyncBackend());
 
-/// The signed-in account's local store, open while the vault is unlocked
-/// and closed when it locks. A [ZtLocalStore] unless an app overrides it.
+/// [SyncBackend] for data that stays on this device: every call that would
+/// reach a server throws [LocalOnlyVault], so nothing can leave by mistake
+/// and a sync can never treat "the server has nothing" as "everything was
+/// deleted". Saved items simply stay marked as not uploaded; they are
+/// uploaded if the user later moves them into an account.
+class LocalOnlySyncBackend implements SyncBackend {
+  const LocalOnlySyncBackend();
+
+  @override
+  Future<List<RemoteItem>> pull(String app, {DateTime? since}) =>
+      throw const LocalOnlyVault();
+
+  @override
+  Future<List<RemoteItem>> fetch(String app, Set<String> itemIds) =>
+      throw const LocalOnlyVault();
+
+  @override
+  Future<Set<String>> pushAll(String app, List<RemoteItem> items) =>
+      throw const LocalOnlyVault();
+
+  @override
+  Future<void> Function() subscribe(
+          String app, void Function(RemoteItem) onChange) =>
+      () async {};
+}
+
+/// The unlocked vault's local store (the signed-in account's, or the one
+/// kept on this device only), open while the vault is unlocked and closed
+/// when it locks. A [ZtLocalStore] unless an app overrides it.
 ///
-/// A file this account's key can't open (damaged) is set aside as
-/// `.unreadable-<time>` and a fresh store syncs everything down again.
+/// An account's file its key can't open (damaged) is set aside as
+/// `.unreadable-<time>` and a fresh store syncs everything down again. A
+/// local vault's file has no server copy to come back from, so it is left
+/// where it is and the error is reported instead.
 final ztLocalStoreProvider = FutureProvider<LocalItemStore>((ref) async {
   final unlocked = ref.watch(_appKeyProvider);
   if (unlocked == null) throw const VaultIsLocked();
@@ -56,7 +85,7 @@ final ztLocalStoreProvider = FutureProvider<LocalItemStore>((ref) async {
     appKey.fillRange(0, appKey.length, 0);
   });
   final appId = ref.watch(ztAppConfigProvider.select((c) => c.dataAppId));
-  final userId = ref.watch(accountServiceProvider).currentUserId;
+  final userId = ref.watch(ztVaultOwnerProvider);
   if (userId == null) throw StateError('Not signed in');
   final path = await ZtLocalStore.pathFor(appId: appId, userId: userId);
   if (disposed) throw const VaultIsLocked();
@@ -65,6 +94,7 @@ final ztLocalStoreProvider = FutureProvider<LocalItemStore>((ref) async {
     store = await ZtLocalStore.open(appKey: appKey, path: path);
   } on LocalStoreUnreadable {
     if (disposed) throw const VaultIsLocked();
+    if (userId == ztLocalOwnerId) rethrow;
     await ZtLocalStore.moveAside(path);
     store = await ZtLocalStore.open(appKey: appKey, path: path);
   }
@@ -87,9 +117,27 @@ final ztSyncEngineProvider = FutureProvider<ItemSyncEngine>((ref) async {
     appKey.fillRange(0, appKey.length, 0);
   });
   final appId = ref.watch(ztAppConfigProvider.select((c) => c.dataAppId));
-  final backend = ref.watch(ztSyncBackendProvider);
+  // Data kept on this device only never gets a backend that could reach a
+  // server, whatever [ztSyncBackendProvider] is overridden with.
+  final backend = ref.watch(ztLocalVaultOpenProvider)
+      ? const LocalOnlySyncBackend()
+      : ref.watch(ztSyncBackendProvider);
+  final local = ref.watch(ztLocalVaultOpenProvider);
   final store = await ref.watch(ztLocalStoreProvider.future);
-  final deviceId = await ref.watch(ztDeviceIdProvider.future);
+  String deviceId;
+  if (local) {
+    // A device with no key store (some Linux desktops) has nowhere to keep
+    // an install id. Data kept on this device only never reaches a server,
+    // where the id matters, so a fixed one does. Read directly: a failing
+    // provider would be retried for a long while first.
+    try {
+      deviceId = await loadOrCreateDeviceId(ref.watch(ztDeviceIdStoreProvider));
+    } on Object {
+      deviceId = ztLocalOwnerId;
+    }
+  } else {
+    deviceId = await ref.watch(ztDeviceIdProvider.future);
+  }
   if (disposed) throw const VaultIsLocked();
   final engine = await ItemSyncEngine.fromVault(
     appId: appId,
@@ -135,6 +183,10 @@ class SyncController extends Notifier<SyncStatus> {
           ? const SyncStatus()
           : SyncStatus(error: error);
     }
+
+    // Kept on this device only: there is nothing to sync with. Saves and
+    // deletes still go through the engine, into the local store.
+    if (ref.watch(ztLocalVaultOpenProvider)) return const SyncStatus();
 
     final scheduler = SyncScheduler(
       sync: engine.sync,

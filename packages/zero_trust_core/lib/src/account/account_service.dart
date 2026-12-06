@@ -17,6 +17,7 @@ class UnlockResult {
     required this.dek,
     this.legacyDek = false,
     this.newRecoveryKey,
+    this.local = false,
   });
 
   /// The user's data key. Hand it to the vault controller; never persist it
@@ -30,6 +31,10 @@ class UnlockResult {
   /// Set after sign-up and after a legacy account is upgraded. The UI must
   /// show it once and make the user confirm they saved it.
   final RecoveryKey? newRecoveryKey;
+
+  /// The key is a `LocalVault`'s: data kept on this device only, with no
+  /// account. `VaultController.open` passes it on.
+  final bool local;
 }
 
 /// Signed in, but the stored key material cannot be opened with this
@@ -38,6 +43,17 @@ class KeyMismatch implements Exception {
   const KeyMismatch();
   @override
   String toString() => 'KeyMismatch';
+}
+
+/// The server's key row asks for fewer password-stretching rounds than
+/// this app ever uses. A real account never has that: its rounds were set
+/// by an app. Only a server that was tampered with would lower them, to
+/// make the password cheap to guess from what the app sends back. Nothing
+/// is derived or unlocked.
+class WeakKeySettings implements Exception {
+  const WeakKeySettings();
+  @override
+  String toString() => 'WeakKeySettings';
 }
 
 /// Sign-up worked and Supabase emailed a confirmation link. The user opens
@@ -162,6 +178,8 @@ class AccountService {
     StoredKeys? keys;
     try {
       keys = await _fetchKeys().timeout(onlineTimeout);
+    } on WeakKeySettings {
+      rethrow;
     } on Object {
       keys = await _cachedKeys();
       if (keys == null) rethrow;
@@ -182,6 +200,9 @@ class AccountService {
     try {
       fresh = await _fetchKeys().timeout(onlineTimeout);
       reached = true;
+    } on WeakKeySettings {
+      // Not "offline": the device's copy must not paper over it.
+      rethrow;
     } on Object {
       // Offline or slow: the device's copy is used, as before.
     }
@@ -433,6 +454,14 @@ class AccountService {
     await _backend.signOut();
   }
 
+  /// Sign-ins, sign-outs and opened "reset password" links, for the screen
+  /// that routes between sign-in, unlock and the app (`ZtAccountGate`).
+  /// Empty with a backend that doesn't report them (an app's test fake).
+  Stream<AccountSessionEvent> get sessionEvents => switch (_backend) {
+        final AccountSessionEvents b => b.sessionEvents,
+        _ => const Stream.empty(),
+      };
+
   /// The signed-in account's email, if any.
   String? get currentEmail => _backend.currentEmail;
 
@@ -627,6 +656,7 @@ class AccountService {
   }) async {
     final profile = await _backend.fetchProfile();
     final keys = profile?.keys;
+    if (keys != null) _checkRounds(keys);
 
     if (keys == null) {
       if (profile?.legacySalt != null) throw const KeyMismatch();
@@ -725,6 +755,7 @@ class AccountService {
   }
 
   Future<UnlockResult> _unlock(String password, StoredKeys keys) async {
+    _checkRounds(keys);
     try {
       final dek = await KeyHierarchy.unlockWithPassword(
           password: password, stored: _wrapped(keys));
@@ -755,10 +786,29 @@ class AccountService {
     // another account, and must not be cached under that account.
     final userId = _backend.currentUserId;
     final keys = (await _backend.fetchProfile())?.keys;
+    if (keys != null) _checkRounds(keys);
     if (keys != null && userId != null && userId == _backend.currentUserId) {
       await _cacheKeys(userId, keys);
     }
     return keys;
+  }
+
+  /// The fewest rounds an honest key row can name: what this app writes
+  /// ([params]) or wrote before ([previousParams], [legacyParams]).
+  int get _minimumRounds => [params, ...previousParams, legacyParams]
+      .map((p) => p.iterations)
+      .reduce((a, b) => a < b ? a : b);
+
+  /// Refuses a key row with too few rounds before anything is derived
+  /// from the password with it, or kept as this device's copy.
+  void _checkRounds(StoredKeys keys) {
+    for (final json in [keys.kdfParams, keys.pendingKdfParams]) {
+      if (json == null) continue;
+      final rounds = json['iter'];
+      if (rounds is! int || rounds < _minimumRounds) {
+        throw const WeakKeySettings();
+      }
+    }
   }
 
   Future<StoredKeys?> _cachedKeys() async {

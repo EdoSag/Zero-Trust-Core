@@ -31,8 +31,13 @@ import '../auth/zt_auth_messages.dart';
 import '../auth/zt_password_strength.dart';
 import '../../platform/zt_capabilities.dart';
 import '../../platform/zt_platform.dart';
+import '../../platform/zt_screen_guard.dart';
 import '../../sync/zt_local_store.dart';
 import '../auth/zt_recovery_key_screen.dart';
+import '../../account/local_vault_providers.dart';
+import '../../account/local_vault.dart';
+import '../auth/zt_passcode_dialog.dart';
+import 'zt_local_vault_tiles.dart';
 import 'zt_plan_tile.dart';
 import 'zt_storage_tile.dart';
 import 'zt_sync_status_tile.dart';
@@ -160,8 +165,11 @@ class ZtSettingsPage extends ConsumerWidget {
     final caps = ref.watch(ztCapabilitiesProvider);
     final theme = Theme.of(context);
     // An app that works without an account, and nobody is signed in.
-    final signedOut = accountOptional && account.currentEmail == null;
-    final fullBackup = !signedOut && ref.watch(ztBackupFilesProvider) != null;
+    // The open data is kept on this device only, with no account.
+    final local = ref.watch(ztLocalVaultOpenProvider);
+    final signedOut = !local && accountOptional && account.currentEmail == null;
+    final fullBackup =
+        !signedOut && !local && ref.watch(ztBackupFilesProvider) != null;
 
     return Scaffold(
       appBar: AppBar(title: Text(ZtL10n.of(context).settings)),
@@ -177,7 +185,66 @@ class ZtSettingsPage extends ConsumerWidget {
               onTap: onSignIn,
             ),
           ],
-          if (!signedOut) ...[
+          if (local) ...[
+            _Header(ZtL10n.of(context).account),
+            ListTile(
+              leading: const Icon(Icons.phonelink_lock_outlined),
+              title: Text(ZtL10n.of(context).onThisDeviceOnly),
+              subtitle: Text(ZtL10n.of(context).onThisDeviceOnlySubtitle),
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_circle_outlined),
+              title: Text(ZtL10n.of(context).signInToSync),
+              subtitle: Text(ZtL10n.of(context).signInToSyncSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onSignIn ??
+                  () {
+                    // Locks the data on this device; `ZtAccountGate` then
+                    // shows sign-in.
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                    ref.read(ztWantsSignInProvider.notifier).ask();
+                  },
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              subtitle: Text(ZtL10n.of(context).localNoCopyElsewhere),
+            ),
+            const ZtBackupTiles(),
+            _Header(ZtL10n.of(context).security),
+            ListTile(
+              leading: const Icon(Icons.lock_clock_outlined),
+              title: Text(ZtL10n.of(context).autoLock),
+              subtitle: Text(_autoLockLabel(autoLock)),
+              onTap: () =>
+                  _pickAutoLock(context, ref, autoLock, false, local: true),
+            ),
+            const ZtLocalLockTiles(),
+            const _ScreenGuardTile(),
+            ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(ZtL10n.of(context).lockNow),
+              onTap: () => ref.read(vaultControllerProvider.notifier).lock(),
+            ),
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(ZtL10n.of(context).howYourDataIsProtected),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(ZtL10n.of(context).howYourDataIsProtected),
+                  content: SingleChildScrollView(
+                      child: Text(ZtL10n.of(context).localDataProtection)),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: Text(ZtL10n.of(context).ok)),
+                  ],
+                ),
+              ),
+            ),
+            const ZtCrashReportsTile(),
+          ],
+          if (!signedOut && !local) ...[
             _Header(ZtL10n.of(context).account),
             ListTile(
               leading: const Icon(Icons.account_circle_outlined),
@@ -214,11 +281,7 @@ class ZtSettingsPage extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.logout),
               title: Text(ZtL10n.of(context).signOut),
-              onTap: () async {
-                ref.read(vaultControllerProvider.notifier).lock();
-                await account.signOut();
-                onSignedOut();
-              },
+              onTap: () => _signOut(context, ref),
             ),
             if (caps.browserSession)
               ListTile(
@@ -251,6 +314,7 @@ class ZtSettingsPage extends ConsumerWidget {
                     : _turnOffStayUnlocked(ref),
               ),
             const _BiometricTile(),
+            const _ScreenGuardTile(),
             ListTile(
               leading: const Icon(Icons.lock_outline),
               title: Text(ZtL10n.of(context).lockNow),
@@ -304,6 +368,9 @@ class ZtSettingsPage extends ConsumerWidget {
             ),
           ),
           const _DynamicColorTile(),
+          // Screenshot protection covers the app with or without an
+          // account, so the switch stays when nobody is signed in.
+          if (signedOut) const _ScreenGuardTile(),
           if (backupSection.isNotEmpty ||
               fullBackup ||
               (onDataExported != null && !signedOut)) ...[
@@ -380,7 +447,7 @@ class ZtSettingsPage extends ConsumerWidget {
                   onTap: () => onOpenUrl!(app.storeUrl(config.channel)),
                 ),
           ],
-          if (!signedOut) ...[
+          if (!signedOut && !local) ...[
             _Header(ZtL10n.of(context).dangerZone),
             ListTile(
               leading: Icon(Icons.delete_forever_outlined,
@@ -447,13 +514,20 @@ class ZtSettingsPage extends ConsumerWidget {
   /// The Auto-lock picker. The timed choices and "Never" work as they
   /// always have; "Never, even after closing the app" is an extra choice
   /// that only phones with a screen lock offer (see `SessionKeyStore`).
-  Future<void> _pickAutoLock(BuildContext context, WidgetRef ref,
-      Duration? current, bool stayUnlocked) async {
+  ///
+  /// With [local] (data kept on this device only) that extra choice isn't
+  /// offered: the key already lives in the phone's key store, and what
+  /// guards it is the phone's screen lock or the app's passcode.
+  Future<void> _pickAutoLock(
+      BuildContext context, WidgetRef ref, Duration? current, bool stayUnlocked,
+      {bool local = false}) async {
     final account = ref.read(accountServiceProvider);
     // Browsers have their own switch for it, "Remember on this browser".
-    final offerStay = !ref.read(ztCapabilitiesProvider).browserSession &&
+    final offerStay = !local &&
+        !ref.read(ztCapabilitiesProvider).browserSession &&
         (SecureBiometricKeyStore.platformSupported || stayUnlocked);
-    final canStay = stayUnlocked || await account.stayUnlockedAvailable();
+    final canStay =
+        !local && (stayUnlocked || await account.stayUnlockedAvailable());
     if (!context.mounted) return;
     final choices = {...AutoLockController.choices, current}.toList();
     // The stay-open choice is `(null, true)`; every other is `(d, false)`.
@@ -492,7 +566,7 @@ class ZtSettingsPage extends ConsumerWidget {
       if (!stayUnlocked) await _turnOnStayUnlocked(context, ref);
       return;
     }
-    if (stayUnlocked) {
+    if (stayUnlocked && !local) {
       await ref.read(ztStayUnlockedProvider.notifier).set(false);
       await account.forgetSession();
     }
@@ -568,6 +642,56 @@ class ZtSettingsPage extends ConsumerWidget {
     await ref
         .read(ztAutoLockProvider.notifier)
         .set(ref.read(ztAppConfigProvider).autoLockAfter);
+  }
+
+  /// Signs out. In an app that can be used without an account, on a
+  /// device with no data of that kind yet, it first offers to keep a copy
+  /// of the account's data on the device, so the app stays usable.
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final account = ref.read(accountServiceProvider);
+    var offer = false;
+    if (!kIsWeb && ref.read(ztLocalModeOfferedProvider)) {
+      try {
+        offer = !await ref.read(ztLocalVaultProvider).exists();
+      } on Object {
+        offer = false;
+      }
+    }
+    if (offer) {
+      if (!context.mounted) return;
+      final keep = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(ZtL10n.of(context).keepCopyQuestion),
+          content: SingleChildScrollView(
+              child: Text(ZtL10n.of(context).keepCopyBody)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(ZtL10n.of(context).cancel)),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(ZtL10n.of(context).signOut)),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(ZtL10n.of(context).keepCopyAndSignOut)),
+          ],
+        ),
+      );
+      if (keep == null || !context.mounted) return;
+      if (keep) {
+        final copied = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const _KeepCopyDialog(),
+        );
+        // Not copied: stay signed in rather than sign out without it.
+        if (copied != true) return;
+      }
+    }
+    ref.read(vaultControllerProvider.notifier).lock();
+    await account.signOut();
+    onSignedOut();
   }
 
   /// For a shared or public computer: signs out, then removes everything
@@ -743,6 +867,77 @@ class ZtSettingsPage extends ConsumerWidget {
   }
 }
 
+/// Copies the account's data onto the device before signing out, showing
+/// progress; pops true once the copy is complete.
+class _KeepCopyDialog extends ConsumerStatefulWidget {
+  const _KeepCopyDialog();
+
+  @override
+  ConsumerState<_KeepCopyDialog> createState() => _KeepCopyDialogState();
+}
+
+class _KeepCopyDialogState extends ConsumerState<_KeepCopyDialog> {
+  double? _progress;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _copy();
+  }
+
+  Future<void> _copy({String? passcode}) async {
+    try {
+      await ztKeepCopyOnDevice(ref, passcode: passcode,
+          onProgress: (done, total) {
+        if (mounted && total > 0) setState(() => _progress = done / total);
+      });
+      if (mounted) Navigator.pop(context, true);
+    } on LocalVaultNeedsPasscode {
+      // No key store on this device: the copy's key is sealed under a
+      // passcode instead.
+      if (!mounted) return;
+      final chosen = await ztChoosePasscode(context,
+          message: ZtL10n.of(context).choosePasscodeNoKeyStore);
+      if (!mounted) return;
+      if (chosen == null) {
+        Navigator.pop(context, false);
+      } else {
+        await _copy(passcode: chosen);
+      }
+    } on Object {
+      if (mounted) setState(() => _error = ZtL10n.current.keepCopyFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = ZtL10n.of(context);
+    final error = _error;
+    return AlertDialog(
+      title: Text(l.keepCopyQuestion),
+      content: error != null
+          ? Semantics(liveRegion: true, child: Text(error))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l.keepingACopy),
+                const SizedBox(height: 16),
+                LinearProgressIndicator(
+                    value: _progress, semanticsLabel: l.keepingACopy),
+              ],
+            ),
+      actions: [
+        if (error != null)
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.ok)),
+      ],
+    );
+  }
+}
+
 /// "Use wallpaper colours" (Material You). Hidden where the platform has
 /// no wallpaper palette (iOS, Android before 12).
 class _DynamicColorTile extends ConsumerStatefulWidget {
@@ -772,6 +967,53 @@ class _DynamicColorTileState extends ConsumerState<_DynamicColorTile> {
       subtitle: Text(ZtL10n.of(context).matchYourPhonesThemeInsteadOf),
       value: ref.watch(ztDynamicColorProvider),
       onChanged: (on) => ref.read(ztDynamicColorProvider.notifier).set(on),
+    );
+  }
+}
+
+/// "Allow screenshots". While it is off the app stays out of screenshots,
+/// screen recordings and the recent-apps preview ([ZtScreenGuard]). Hidden
+/// where there is no such guard (everything but Android).
+class _ScreenGuardTile extends StatefulWidget {
+  const _ScreenGuardTile();
+
+  @override
+  State<_ScreenGuardTile> createState() => _ScreenGuardTileState();
+}
+
+class _ScreenGuardTileState extends State<_ScreenGuardTile> {
+  /// Null until known, and where the guard doesn't exist.
+  bool? _guarded;
+
+  @override
+  void initState() {
+    super.initState();
+    ZtScreenGuard.isOn().then((on) {
+      if (mounted) setState(() => _guarded = on);
+    });
+  }
+
+  Future<void> _set(bool allow) async {
+    setState(() => _guarded = !allow);
+    try {
+      await ZtScreenGuard.allowScreenshots(allow);
+    } on Object {
+      final now = await ZtScreenGuard.isOn();
+      if (mounted) setState(() => _guarded = now);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guarded = _guarded;
+    if (guarded == null) return const SizedBox.shrink();
+    final l = ZtL10n.of(context);
+    return SwitchListTile(
+      secondary: const Icon(Icons.screenshot_outlined),
+      title: Text(l.allowScreenshots),
+      subtitle: Text(guarded ? l.allowScreenshotsOff : l.allowScreenshotsOn),
+      value: !guarded,
+      onChanged: _set,
     );
   }
 }

@@ -370,6 +370,43 @@ void main() {
     expect(backend.profiles, isEmpty);
   });
 
+  test('a key row with fewer rounds than any app writes is refused', () async {
+    await service.signUp(email: email, password: password);
+    await backend.signOut();
+    final honest = backend.profiles[email]!.keys!;
+
+    // A tampered server lowers the rounds so the password is cheap to guess.
+    backend.profiles[email] = ProfileRecord(
+        keys: honest.copyWith(
+            kdfParams: const KdfParams(iterations: 1).toJson()));
+    await expectLater(service.signIn(email: email, password: password),
+        throwsA(isA<WeakKeySettings>()));
+    expect(ztErrorMessage(const WeakKeySettings()),
+        contains('nothing was unlocked'));
+    await backend.signOut();
+
+    // The same for rounds waiting to replace the current ones.
+    backend.profiles[email] = ProfileRecord(
+        keys: honest.copyWith(
+            pendingWrappedDek: honest.wrappedDek,
+            pendingKdfParams: {'alg': 'pbkdf2-sha256', 'iter': 0}));
+    await expectLater(service.signIn(email: email, password: password),
+        throwsA(isA<WeakKeySettings>()));
+    await backend.signOut();
+
+    // Untouched, the account opens as before.
+    backend.profiles[email] = ProfileRecord(keys: honest);
+    await service.signIn(email: email, password: password);
+
+    // A signed-in app with its own copy of the keys isn't fooled either:
+    // the tampered row is not treated as "offline".
+    backend.profiles[email] = ProfileRecord(
+        keys: honest.copyWith(
+            kdfParams: const KdfParams(iterations: 1).toJson()));
+    await expectLater(
+        service.unlock(password), throwsA(isA<WeakKeySettings>()));
+  });
+
   group('offline unlock', () {
     test('uses the device copy of the keys when the server is unreachable',
         () async {

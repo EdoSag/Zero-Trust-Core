@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../account/local_vault.dart';
 import '../config/zt_app_config.dart';
 import '../core_providers.dart';
 import '../sync/item_sync_engine.dart';
@@ -129,10 +130,19 @@ class ZtSpaceStoreOpener implements SpaceStoreOpener {
   }
 }
 
+/// A vault kept on this device only will never be able to share, so
+/// asking again is pointless; every other failure is retried as usual.
+Duration? _retryUnlessLocalOnly(int retryCount, Object error) =>
+    error is LocalOnlyVault
+        ? null
+        : ProviderContainer.defaultRetry(retryCount, error);
+
 final ztSpaceStoreOpenerProvider = Provider<SpaceStoreOpener>((ref) {
   final appKey = ref.watch(vaultControllerProvider
       .select((s) => s is VaultUnlocked ? s.appKey : null));
   if (appKey == null) throw const VaultIsLocked();
+  // Sharing goes through the server: not for data kept on this device only.
+  if (ref.watch(ztLocalVaultOpenProvider)) throw const LocalOnlyVault();
   final userId = ref.watch(accountServiceProvider).currentUserId;
   if (userId == null) throw StateError('Not signed in');
   final opener = ZtSpaceStoreOpener(
@@ -141,7 +151,7 @@ final ztSpaceStoreOpenerProvider = Provider<SpaceStoreOpener>((ref) {
       userId: userId);
   ref.onDispose(opener.closeAll);
   return opener;
-});
+}, retry: _retryUnlessLocalOnly);
 
 /// The account's private notes about spaces, kept in the app's own synced
 /// store (so every device of the account has them).
@@ -184,6 +194,7 @@ final ztSuiteNotesProvider = FutureProvider<ZtSuiteNotes?>((ref) async {
 
 Future<SharedSpaces> _sharedSpaces(Ref ref,
     {required String app, required bool family}) async {
+  if (ref.watch(ztLocalVaultOpenProvider)) throw const LocalOnlyVault();
   final identity = ref.watch(vaultControllerProvider
       .select((s) => s is VaultUnlocked ? s.identity : null));
   if (identity == null) throw const VaultIsLocked();
@@ -222,7 +233,7 @@ Future<SharedSpaces> _sharedSpaces(Ref ref,
 final ztSharedSpacesProvider = FutureProvider<SharedSpaces>((ref) {
   final app = ref.watch(ztAppConfigProvider.select((c) => c.appId));
   return _sharedSpaces(ref, app: app, family: app == ZtFamilySpace.app);
-});
+}, retry: _retryUnlessLocalOnly);
 
 /// The family circles (S-10) as [SharedSpaces], from any app: the same
 /// circles ZT Family manages, checked with [ZtFamilySpace.policy]. In ZT
@@ -231,7 +242,7 @@ final ztFamilySharedSpacesProvider = FutureProvider<SharedSpaces>((ref) {
   final app = ref.watch(ztAppConfigProvider.select((c) => c.appId));
   if (app == ZtFamilySpace.app) return ref.watch(ztSharedSpacesProvider.future);
   return _sharedSpaces(ref, app: ZtFamilySpace.app, family: true);
-});
+}, retry: _retryUnlessLocalOnly);
 
 /// One space as the app shows it.
 class SpaceEntry {
@@ -307,7 +318,10 @@ class SpacesController extends Notifier<SpacesState> {
     if (spaces == null) {
       final error = spacesState.error;
       return SpacesState(
-          loading: error == null, error: error is VaultIsLocked ? null : error);
+          loading: error == null,
+          // Locked, or kept on this device only: nothing shared, not a fault.
+          error:
+              error is VaultIsLocked || error is LocalOnlyVault ? null : error);
     }
     final cancelWatch = spaces.backend.watch(spaces.app, () => refresh());
     final lifecycle = AppLifecycleListener(onResume: refresh);

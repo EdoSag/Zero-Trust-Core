@@ -53,7 +53,9 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: v1.1.0  # always pin a release tag; see CHANGELOG.md
+      # The full commit of a release tag (a tag can be moved, a commit
+      # cannot). Keep the tag in the comment; see CHANGELOG.md.
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.3.0
 ```
 
 ```dart
@@ -107,6 +109,39 @@ The app's own strings go in its own `lib/l10n/app_en.arb` and `app_he.arb`
 `left`/`right`, and keep emails, URLs, phone numbers and codes in
 `TextDirection.ltr` fields. Loading a language also sets
 `Intl.defaultLocale`, so `DateFormat` and `NumberFormat` follow it.
+
+### Without an account (local vault)
+
+An app can let people use it with no account at all. The data then lives
+only on the device, in the same encrypted store format, under a key that
+is made on the device and kept in its key store:
+
+```dart
+home: ZtAccountGate(
+  emailRedirectTo: EmailLinks.confirmed,
+  passwordResetRedirectTo: EmailLinks.passwordReset,
+  home: (_) => const NotesHome(),
+),
+```
+
+`ZtAccountGate` shows "Use without an account" on the first screen, unlocks
+a local vault with the device's screen lock (or the app passcode set in
+Settings), and, when someone signs in later, offers to move the data on
+the device into the account. An app that can't work without an account
+passes `allowLocal: false`.
+
+- The key is random, per app and per device (`LocalVault`). It is never
+  uploaded, synced, or derived from something typed. Without a key store
+  (Linux with no keyring) it is sealed under a passcode instead.
+- A local vault never talks to a server: sync, attachments and sharing get
+  backends that throw `LocalOnlyVault`.
+- Whose data is open: `ztVaultOwnerProvider` (`local` or the user id).
+  `ztLocalVaultOpenProvider` is true for a local vault; hide what needs an
+  account while it is.
+- There is no recovery: losing the device, or its key store, loses the
+  data unless it was exported or moved into an account. Settings says so.
+- Apps with key-derived item ids, or that want to merge on a clash,
+  override `ztLocalMoveProvider`.
 
 ### Unlock: offline and biometrics
 
@@ -724,7 +759,7 @@ Android widgets in every app use the shared look in
 
 Work happens on `Dev`: pull requests target `Dev`, never `main`. A release is
 one `Dev` → `main` pull request, tagged `vX.Y.Z` on `main` afterwards. Apps
-depend on the core by tag; [CHANGELOG.md](CHANGELOG.md) says what an app must
+depend on the core by the full commit a release tag points to; [CHANGELOG.md](CHANGELOG.md) says what an app must
 change for each version. CI (`.github/workflows/ci.yml`) runs the tests above
 with Flutter 3.47.9.
 

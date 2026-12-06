@@ -34,3 +34,21 @@ export async function codeHash(userId: string, code: string): Promise<string> {
 
 export const CODE_MINUTES = 15;
 export const MAX_ATTEMPTS = 5;
+
+/** At most this many codes emailed per account. */
+export const STARTS_PER_HOUR = 3;
+export const STARTS_PER_DAY = 10;
+
+/**
+ * The wrong guesses a new code for [email] starts with. Asking for another
+ * code for the same address doesn't hand out five more guesses: the count
+ * carries over from the code it replaces. A different address starts at 0.
+ */
+export function carriedAttempts(
+  previous: { new_email?: unknown; attempts?: unknown } | null | undefined,
+  email: string,
+): number {
+  if (!previous || previous.new_email !== email) return 0;
+  const n = previous.attempts;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 0;
+}

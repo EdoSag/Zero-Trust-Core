@@ -34,12 +34,16 @@ app's `test/` folder, run with the app's own dependencies, then removed):
 - `pubspec.yaml` version looks like `1.2.3+4`.
 - No `cryptography_flutter` anywhere in `pubspec.lock` (it broke sign-in
   in Fitness and Notes, 2026-11-09).
-- Core packages pinned to a full commit SHA or a `vX.Y.Z` tag, and all from
-  the same commit.
+- Core packages pinned to a full commit SHA (a branch or a tag can move),
+  and all from the same commit.
 - The encrypted SQLite build (`hooks: user_defines: sqlite3: source:
   sqlite3mc`).
 - `android.permission.INTERNET` in the main manifest (release builds lack it
   otherwise; Notes, 2026-11-09).
+- `android:allowBackup="false"` on `<application>` in the main manifest, or
+  backup rules for both backup systems (`android:fullBackupContent` and
+  `android:dataExtractionRules`), so Android never copies the app's files
+  to a backup or to a new phone by default.
 - No `.env`, keystore or `key.properties` committed, and no Supabase secret
   key in tracked files.
 

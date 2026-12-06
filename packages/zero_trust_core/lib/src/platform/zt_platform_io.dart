@@ -61,3 +61,30 @@ void ztReloadPage() => throw UnsupportedError('Only browsers reload a page');
 /// never fires a real timer, so work that gives the screen a turn (see
 /// `Breather`) stays in one piece there.
 final bool ztInFlutterTest = Platform.environment.containsKey('FLUTTER_TEST');
+
+/// A small text file named [fileName] in the app's support folder, or null
+/// when there is none.
+Future<String?> ztReadTextFile(String fileName) async {
+  final f = File(await ztDatabasePath(fileName));
+  return await f.exists() ? f.readAsString() : null;
+}
+
+/// Writes [value] to [fileName] in the app's support folder, replacing it
+/// in one step so a crash never leaves half a file.
+Future<void> ztWriteTextFile(String fileName, String value) async {
+  final path = await ztDatabasePath(fileName);
+  final tmp = File('$path.tmp');
+  await tmp.writeAsString(value, flush: true);
+  await tmp.rename(path);
+}
+
+Future<void> ztDeleteTextFile(String fileName) async {
+  final f = File(await ztDatabasePath(fileName));
+  if (await f.exists()) await f.delete();
+}
+
+/// Deletes the folder [name] in the app's support folder, if it is there.
+Future<void> ztDeleteSupportFolder(String name) async {
+  final dir = Directory(await ztDatabasePath(name));
+  if (await dir.exists()) await dir.delete(recursive: true);
+}

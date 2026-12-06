@@ -13,6 +13,7 @@ Directory _goodApp({
   bool internet = true,
   String extraLock = '',
   String sharingRef = _sha,
+  String application = '<application android:allowBackup="false"/>',
 }) {
   final dir = Directory.systemTemp.createTempSync('zt_rc_');
   void write(String path, String text) {
@@ -65,6 +66,7 @@ const config = ZtAppConfig(
   write('android/app/src/main/AndroidManifest.xml', '''
 <manifest>
   ${internet ? '<uses-permission android:name="android.permission.INTERNET"/>' : ''}
+  $application
 </manifest>
 ''');
   addTearDown(() => dir.deleteSync(recursive: true));
@@ -82,8 +84,10 @@ void main() {
     expect(_failures(_goodApp()), isEmpty);
   });
 
-  test('a release tag is an accepted pin', () {
-    expect(_failures(_goodApp(coreRef: 'v0.11.0')), isEmpty);
+  test('a release tag fails: a tag can be moved', () {
+    final problems = _failures(_goodApp(coreRef: 'v0.11.0'));
+    expect(problems.keys, ['core pinned to a fixed commit']);
+    expect(problems.values.single.single, contains('# v0.11.0'));
   });
 
   test('a branch pin fails', () {
@@ -135,6 +139,37 @@ void main() {
 
     manifest('full', internet);
     expect(_failures(app), isEmpty);
+  });
+
+  test('an app that leaves Android backup on fails', () {
+    for (final application in [
+      '<application android:label="x"></application>',
+      '<application android:allowBackup="true"></application>',
+      // Rules for only one of the two backup systems.
+      '<application android:allowBackup="true" '
+          'android:fullBackupContent="@xml/backup_rules"></application>',
+      '<application\n    android:label="x"\n    android:icon="@mipmap/i">'
+          '</application>',
+    ]) {
+      expect(_failures(_goodApp(application: application)).keys,
+          ['no Android backup'],
+          reason: application);
+    }
+  });
+
+  test('backup off, or rules for both backup systems, passes', () {
+    for (final application in [
+      '<application android:allowBackup="false"></application>',
+      '<application\n    android:label="x"\n    android:allowBackup = "false">'
+          '</application>',
+      '<application android:allowBackup="true" '
+          'android:fullBackupContent="@xml/backup_rules" '
+          'android:dataExtractionRules="@xml/data_extraction_rules">'
+          '</application>',
+    ]) {
+      expect(_failures(_goodApp(application: application)), isEmpty,
+          reason: application);
+    }
   });
 
   test('a wrong or unknown app id fails', () {

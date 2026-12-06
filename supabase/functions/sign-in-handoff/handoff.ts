@@ -29,3 +29,10 @@ export function handoffToken(userId: string, link: GeneratedLink | null | undefi
   if (type !== "magiclink") return null;
   return { token_hash: hash, type: "magiclink" };
 }
+
+/** At most this many handoffs per account. Signing a new phone in to every
+ * Zero-Trust app is one handoff per app, so the hourly number sits above
+ * the number of apps; a stolen session token can't mint sessions without
+ * end. */
+export const HANDOFFS_PER_HOUR = 40;
+export const HANDOFFS_PER_DAY = 80;

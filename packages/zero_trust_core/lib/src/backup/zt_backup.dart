@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:zt_crypto/zt_crypto.dart';
 
+import '../account/local_vault.dart';
 import '../attachments/attachment_backend.dart';
 import '../attachments/zt_attachments.dart';
 import '../config/zt_suite.dart';
@@ -274,6 +275,101 @@ abstract final class ZtBackup {
       contents: contents,
       unreadableItems: unreadable,
     );
+  }
+
+  /// A backup of one app's data kept on this device only (a local vault):
+  /// the items of [store] and their files, sealed with [password]. The file
+  /// is the same kind as [create]'s, so it also restores into an account.
+  ///
+  /// [readFile] returns an attached file as it is stored (see
+  /// `ZtAttachments.readSealed`); a file it can't give is counted in
+  /// [ZtBackupContents.missingFiles].
+  static Future<ZtBackupFile> createLocal({
+    required String app,
+    required LocalItemStore store,
+    required String password,
+    Future<Uint8List> Function(ZtAttachmentRef ref)? readFile,
+    DateTime? now,
+    KdfParams params = KdfParams.current,
+  }) async {
+    _checkPassword(password);
+    final createdAt = (now ?? DateTime.now()).toUtc();
+    final list = [
+      for (final item in await store.all())
+        if (!item.deleted && item.json != null)
+          ZtBackupItem(
+              id: item.itemId,
+              updatedAt: item.updatedAt.toUtc(),
+              json: item.json!),
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    final refs = <String, ZtAttachmentRef>{};
+    for (final item in list) {
+      ZtDataExporter.findAttachmentRefs(item.json, refs);
+    }
+    final stored = <String, Uint8List>{};
+    var missing = 0;
+    for (final ref in refs.values) {
+      try {
+        _filePath(ztLocalOwnerId, app, ref.id);
+        stored['$app/${ref.id}'] = await readFile!(ref);
+      } on Object {
+        missing++;
+      }
+    }
+    final contents = ZtBackupContents(
+      createdAt: createdAt,
+      sourceApp: app,
+      items: {if (list.isNotEmpty) app: list},
+      files: stored,
+      missingFiles: missing,
+    );
+    return ZtBackupFile(
+      bytes: await _seal(_zip(contents), password, createdAt, params),
+      fileName: 'zero-trust-backup-${_date(createdAt)}.$fileExtension',
+      contents: contents,
+      unreadableItems: 0,
+    );
+  }
+
+  /// Writes [app]'s part of [contents] into a local vault's [store]. Items
+  /// keep their dates; what the device has in the same or a newer version
+  /// (changed or deleted after the backup) stays as it is. Files go into
+  /// [files] before the items that refer to them. The other apps' parts of
+  /// an account backup are left alone.
+  static Future<ZtRestoreResult> restoreLocal({
+    required ZtBackupContents contents,
+    required String app,
+    required LocalItemStore store,
+    ZtAttachments? files,
+  }) async {
+    var restored = 0;
+    var skipped = 0;
+    var adopted = 0;
+    for (final item in contents.items[app] ?? const <ZtBackupItem>[]) {
+      final there = await store.get(item.id);
+      if (there != null && !item.updatedAt.isAfter(there.updatedAt)) {
+        skipped++;
+        continue;
+      }
+      if (files != null) {
+        final refs = <String, ZtAttachmentRef>{};
+        ZtDataExporter.findAttachmentRefs(item.json, refs);
+        for (final id in refs.keys) {
+          final bytes = contents.files['$app/$id'];
+          if (bytes == null) continue;
+          await files.adoptSealed(id, bytes);
+          adopted++;
+        }
+      }
+      await store.put(LocalItem(
+          itemId: item.id,
+          updatedAt: item.updatedAt,
+          json: item.json,
+          dirty: true));
+      restored++;
+    }
+    return ZtRestoreResult(
+        restored: restored, skipped: skipped, files: adopted);
   }
 
   /// Whether [bytes] start like a backup, without the password. Throws

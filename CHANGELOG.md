@@ -1,7 +1,148 @@
 # Changelog
 
-Apps depend on the core by git tag (`ref: vX.Y.Z`). Upgrade notes list what
-an app must change.
+Apps depend on the core by the full commit of a release tag
+(`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
+Upgrade notes list what an app must change.
+
+## 1.3.0
+
+Apps can now be used with no account. Nothing changes for an app until it
+opts in, and nothing changes for people who use an account: their sign-in,
+keys, stores and sync work exactly as in 1.2.0.
+
+- **Local vault** (`LocalVault`, `ztLocalVaultProvider`): a random 32-byte
+  key made on the device for this app only, kept in the phone's key store
+  (Android Keystore, iOS Keychain "this device only", Linux Secret
+  Service). It never leaves the device and is never derived from anything
+  a person types. Where there is no key store (a Linux desktop or phone
+  with no keyring) the key is sealed under an app passcode in a file next
+  to the data; a bare key is never written to a file.
+- **How it unlocks.** With an app passcode: the passcode, every time.
+  Otherwise the device's own screen lock (PIN, pattern, fingerprint, face)
+  through `local_auth`. A device with neither opens straight away and
+  Settings shows a warning. Auto-lock works as before.
+- **Nothing reaches a server.** `VaultController.unlock(dek, local: true)`
+  (or `open(result)`) opens the vault with owner id `local`: its own store
+  file (`zt_<app>_local.db`) and attachment folder, no sharing identity, no
+  suite key. The sync engine and attachments are given backends that throw
+  `LocalOnlyVault` on any server call, whatever the app overrides, and the
+  sync controller stays idle. Shared spaces throw `LocalOnlyVault`.
+- **Shared screens.** `ZtSignInScreen(allowLocal: true)` offers "Use
+  without an account" (the main button on a device that never had an
+  account in the app, a secondary one otherwise). New
+  `ZtLocalUnlockScreen`, `ZtMoveToAccountScreen`, `ztChoosePasscode`, and
+  `ZtAccountGate`, which routes between all of them and the app the same
+  way everywhere, for both ways of using it. Its `signedOutBuilder` puts
+  an app's own first screen (an intro, or an explanation of why the app
+  needs an account) in front of sign-in, and `beforeOpen` lets an app
+  derive more from the account key before the vault opens.
+- **Signing in later moves the data.** After an account unlocks on a
+  device that holds a local vault, `ZtMoveToAccountScreen` offers to move
+  it: items are saved into the account's store with their edit times and
+  uploaded by the usual sync, attachment files move still encrypted and
+  wait for upload. On a clash the account's item is kept. The local store,
+  its files and (last) its key are deleted only after everything arrived,
+  so an interrupted move loses nothing and runs again. Apps whose ids
+  depend on the vault key, or that want to merge, override
+  `ztLocalMoveProvider` (`ZtLocalMove.remapId`, `.merge`).
+- **Settings.** While a local vault is open `ZtSettingsPage` shows "On
+  this device only", "Sign in to back up and sync", Auto-lock, App
+  passcode (`ZtLocalLockTiles`), Lock now and a plain explanation, and
+  hides what needs an account. "Export my data" works as before.
+- New for gates: `AccountService.sessionEvents`, `ztSignedInUserIdProvider`,
+  `ztPasswordRecoveryProvider`, `ztLocalVaultExistsProvider`,
+  `ztVaultOwnerProvider`, `ztLocalVaultOpenProvider`,
+  `UnlockResult.local`.
+
+Upgrade notes:
+
+- To offer it, an app replaces its own gate with `ZtAccountGate` (or passes
+  `allowLocal: true` to `ZtSignInScreen` and routes `ZtLocalUnlockScreen`
+  itself), and opens the vault with
+  `vaultControllerProvider.notifier.open(result)` so `result.local` is
+  passed on.
+- Read whose data is open from `ztVaultOwnerProvider`, not from
+  `accountServiceProvider.currentUserId` (null in a local vault).
+- Features that need a server or another app's data (sharing, linked apps,
+  full backup, plan, storage) must be hidden or explained while
+  `ztLocalVaultOpenProvider` is true.
+- Android: `local_auth` needs the app's activity to be a
+  `FlutterFragmentActivity` and `USE_BIOMETRIC` in the manifest. Apps that
+  already offer fingerprint unlock have both.
+- Not on the web: there is no safe place for the key in a browser.
+- Signing out asks "Keep a copy on this device?" in apps that work without
+  an account (those using `ZtAccountGate` with `allowLocal`, not on the
+  web). "Keep a copy and sign out" copies the account's items and files
+  into a new local vault (`ztKeepCopyOnDevice`,
+  `LocalDataMover.toDevice`); the account keeps everything. If the copy
+  fails (a file can't be fetched, for example) the half-made copy is
+  removed and nobody is signed out. Nothing for apps to do.
+- Data kept without an account can be backed up to a file: the local
+  settings section shows "Back up this app" and "Restore from a backup"
+  (the same `ZtBackupTiles`, so only in apps that give
+  `ztBackupFilesProvider`). The file holds this app's items and files,
+  sealed with a backup password, in the same `.ztbackup` format as the
+  account's full backup (`ZtBackup.createLocal`, `ZtBackup.restoreLocal`):
+  it restores into a local vault or into an account, and an account backup
+  restores this app's part into a local vault. Newer changes on the device
+  are kept. The row shows when the last backup was made. After a restore
+  `ztSyncEngineProvider` is rebuilt, so screens built on it load again.
+- **Server limits for two account actions** (security audit 2026-12). The
+  `sign-in-handoff` function gives at most 40 sign-in tokens per account
+  per hour and 80 per day. `change-email` emails at most 3 codes per hour
+  and 10 per day, and asking for another code for the same address no
+  longer resets the 5 wrong guesses. Both answer 429 past the limit, which
+  `ztErrorMessage` shows as "Too many attempts". Needs the migration
+  `20261203090000_account_action_limits.sql` BEFORE the two functions are
+  deployed again: without `zt_rate_allow` they refuse every call.
+- **Screenshot protection** (`ZtScreenGuard`, security audit 2026-12). On
+  Android the core can keep an app out of screenshots, screen recordings,
+  casts and the recent-apps preview (`FLAG_SECURE`). It is applied by the
+  core's Android plugin when the app starts, so an app needs no code. An
+  app that should be guarded before the person has chosen adds one line
+  inside `<application>` in its manifest:
+  `<meta-data android:name="bz.zerotrust.core.SCREEN_GUARD" android:value="true" />`.
+  Without the line the guard is off until the person turns it on.
+  `ZtSettingsPage` shows "Allow screenshots" under Security in every app,
+  so the person can always allow them or block them; the choice is kept
+  per app on the device. An activity that sets `FLAG_SECURE` itself keeps
+  it at start; an app that clears the flag at other moments (ZT Browser's
+  private tabs) should ask `ZtScreenGuard.isOn(context)` (Java) first.
+- **Release check: no Android backup** (`zt_release_checks`). The static
+  checks now fail an app whose main manifest leaves Android backup on:
+  `<application>` needs `android:allowBackup="false"`, or backup rules for
+  both backup systems (`android:fullBackupContent` and
+  `android:dataExtractionRules`). **Upgrade note:** add
+  `android:allowBackup="false"` before moving an app to this core, or its
+  release checks fail.
+- **Database: no automatic grants** (security audit 2026-12; migration
+  `20261203100000_default_privileges.sql`). A new table or sequence in
+  `public` is no longer handed to `anon` and `authenticated` by default:
+  **a migration must grant what it creates**
+  (`grant select, insert, update, delete on public.x to authenticated;`).
+  The migration also takes back grants nobody used (TRUNCATE, REFERENCES
+  and TRIGGER for the API roles, every table grant of `anon` except
+  reading the plan and product lists, EXECUTE on trigger functions) and
+  limits the two oldest `profiles` policies to signed-in accounts. Nothing
+  an app does today changes. New functions are still open to everyone
+  until revoked (a Postgres default), so
+  `supabase/tests/default_privileges_test.sql` lists every function the
+  API roles may call: a new function fails CI until it is closed or added
+  to the list.
+- **A key row with too few rounds is refused** (`WeakKeySettings`,
+  security audit 2026-12). The server's key row names the number of
+  password-stretching rounds. `AccountService` now refuses a row that
+  names fewer than this app ever writes (`params`, `previousParams`,
+  `legacyParams`; 600,000 in the apps) before anything is derived from
+  the password with it, at sign-in and at unlock, and does not fall back
+  to the device's copy. A tampered server can no longer make the password
+  cheap to guess. `ztErrorMessage` explains it. Nothing changes for real
+  accounts.
+- **Release check: the core is pinned by commit, not by tag**
+  (`zt_release_checks`). A tag can be moved to another commit. **Upgrade
+  note:** when an app moves to this core, write the pin as
+  `ref: <full commit sha>  # v1.3.0` for every core package; a `vX.Y.Z`
+  ref now fails the static checks.
 
 ## 1.2.0
 

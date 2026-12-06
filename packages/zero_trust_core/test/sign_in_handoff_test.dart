@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
@@ -163,6 +164,11 @@ void main() {
           ztErrorMessage(
               ZtHandoffRefused(notesApp(), ZtHandoffRefusal.declined)),
           "ZT Notes didn't share the account.");
+    });
+
+    test('the server\'s handoff limit reads as "wait"', () {
+      expect(ztErrorMessage(const FunctionException(status: 429)),
+          'Too many attempts. Wait a few minutes and try again.');
     });
 
     test('an expired grant is not used', () async {

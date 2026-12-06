@@ -131,6 +131,21 @@ class ZtAttachments {
     return ref;
   }
 
+  /// Takes in a file that is already encrypted (as [AttachmentCache.read]
+  /// returned it for [id] elsewhere) and queues it for upload. For moving
+  /// data kept on this device only into an account: the ref in the item,
+  /// with the file's key, moves with the item. A file already here is left
+  /// as it is, and queued for upload all the same.
+  Future<void> adoptSealed(String id, Uint8List sealed) async {
+    await _locked(() async {
+      if (await _cache.read(id) == null) await _cache.write(id, sealed);
+      // Queued even when the file was already here: an adoption cut short
+      // after the file was written must still upload it when run again.
+      await _cache.setPendingUploads({...await _cache.pendingUploads(), id});
+    });
+    unawaited(flush().catchError((Object _) {}));
+  }
+
   /// The decrypted file. Throws [AttachmentNotFound] if it was never
   /// uploaded from the device that added it, or was deleted, and
   /// [AttachmentCorrupt] if the stored file was tampered with.
@@ -145,6 +160,16 @@ class ZtAttachments {
     }
     if (!cached) await _locked(() => _cache.write(ref.id, sealed!));
     return plain;
+  }
+
+  /// [ref]'s file as it is stored: still encrypted, checked, and fetched
+  /// from the server first when this device doesn't have it. For copying
+  /// it elsewhere with [adoptSealed]. Throws like [read].
+  Future<Uint8List> readSealed(ZtAttachmentRef ref) async {
+    final plain = await read(ref);
+    plain.fillRange(0, plain.length, 0);
+    return await _cache.read(ref.id) ??
+        (throw AttachmentNotFound(pathOf(ref.id)));
   }
 
   /// Whether [ref]'s file is on this device (readable offline).

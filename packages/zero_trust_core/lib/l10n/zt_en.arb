@@ -857,5 +857,75 @@
     }
   },
   "handoffWrongAccount": "That app is signed in to a different account.",
-  "tapToCheckForUpdates": "Tap to check now."
+  "tapToCheckForUpdates": "Tap to check now.",
+  "useWithoutAccount": "Use without an account",
+  "useWithoutAccountNote": "Your data stays on this device, encrypted. You can sign in later to back up and sync.",
+  "orUseYourAccount": "Or use your Zero-Trust account",
+  "keepUsingWithoutAccount": "Keep using without an account",
+  "passcode": "Passcode",
+  "onThisDeviceOnly": "On this device only",
+  "onThisDeviceOnlySubtitle": "No account. Nothing leaves this device.",
+  "signInToSync": "Sign in to back up and sync",
+  "signInToSyncSubtitle": "The data on this device moves into your account",
+  "localNoCopyElsewhere": "There is no other copy of this data. Export it from time to time, or sign in to back it up.",
+  "appPasscode": "App passcode",
+  "appPasscodeOff": "Off. The device's screen lock opens the app.",
+  "appPasscodeOn": "On. Asked every time the app unlocks.",
+  "setPasscode": "Set a passcode",
+  "changePasscode": "Change passcode",
+  "removePasscode": "Remove passcode",
+  "newPasscode": "New passcode",
+  "confirmPasscode": "Confirm passcode",
+  "passcodeTooShort": "Use at least {count} characters.",
+  "@passcodeTooShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passcodesDontMatch": "The passcodes don't match.",
+  "passcodeForgetWarning": "If you forget this passcode, the data on this device can't be opened. There is no reset.",
+  "passcodeSet": "Passcode set.",
+  "passcodeRemoved": "Passcode removed.",
+  "confirmItsYou": "Confirm it's you",
+  "confirmToChangePasscode": "Confirm it's you to change how this app locks.",
+  "errWrongPasscode": "Wrong passcode.",
+  "errLocalKeyLost": "The key for the data on this device is gone, so that data can't be opened. This can happen when the device's key store is reset.",
+  "errNeedsAccount": "This needs an account. Sign in to use it.",
+  "noScreenLock": "No screen lock",
+  "noScreenLockWarning": "Anyone holding this device can open the app. Set a screen lock on the device, or an app passcode.",
+  "unlockToOpenYourData": "Unlock to open your data",
+  "choosePasscodeTitle": "Choose a passcode",
+  "choosePasscodeNoKeyStore": "This device has no key store to protect your data, so the app needs a passcode. It is asked every time the app unlocks.",
+  "moveToAccountTitle": "Move your data into your account?",
+  "moveToAccountBody": "The data kept on this device is added to your account, encrypted, and synced to your other devices. Nothing in your account is replaced.",
+  "moveItNow": "Move it now",
+  "movingYourData": "Moving your data",
+  "movedIntoAccount": "{count, plural, =0{Nothing needed moving.} =1{1 item moved into your account.} other{{count} items moved into your account.}}",
+  "@movedIntoAccount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moveFailed": "Couldn't move your data. Nothing was lost. It will be offered again next time.",
+  "localDataProtection": "You use this app without an account, so your data lives only on this device. It is encrypted with a key made on the device and kept in its secure key store; the key never leaves it. Losing the device, or resetting it, loses the data unless you exported it or signed in.",
+  "keepCopyQuestion": "Keep a copy on this device?",
+  "keepCopyBody": "You can keep using this app after signing out, with a copy of your data on this device. The copy is not synced. Your account keeps everything, and signing in again brings the two together.",
+  "keepCopyAndSignOut": "Keep a copy and sign out",
+  "keepingACopy": "Copying your data to this device",
+  "keepCopyFailed": "Couldn't copy everything to this device, so you are still signed in. Check your connection and try again.",
+  "backUpThisApp": "Back up this app",
+  "backUpThisAppSubtitle": "One encrypted file with this app's data. Keep it somewhere safe: nothing else holds a copy.",
+  "restoreIntoThisApp": "Into this app, on this device. Newer changes are kept.",
+  "localBackupPasswordExplained": "The backup file is encrypted with this password. You need it to restore, and nobody can recover it for you.",
+  "backupHasNothingForThisApp": "This backup has nothing for this app.",
+  "lastBackedUp": "Last backup: {date}. Nothing else holds a copy.",
+  "@lastBackedUp": {"placeholders": {"date": {"type": "String"}}},
+  "allowScreenshots": "Allow screenshots",
+  "allowScreenshotsOff": "Off: this app is hidden from screenshots, screen recordings and the recent apps view.",
+  "errWeakKeySettings": "The server sent key settings that are weaker than this app allows, so nothing was unlocked. Your data is safe. Please contact support.",
+  "allowScreenshotsOn": "On: screenshots and screen recordings can show this app."
 }

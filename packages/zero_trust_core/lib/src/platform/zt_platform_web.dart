@@ -199,3 +199,14 @@ void ztReloadPage() => web.window.location.reload();
 /// Whether this is a `flutter test` run (see the `dart:io` version). Browser
 /// test runs use real timers.
 const bool ztInFlutterTest = false;
+
+/// Data kept on this device only is for phone and desktop apps: a browser
+/// may clear its storage at any time.
+Future<String?> ztReadTextFile(String fileName) async => null;
+
+Future<void> ztWriteTextFile(String fileName, String value) =>
+    throw UnsupportedError('No local files in a browser');
+
+Future<void> ztDeleteTextFile(String fileName) async {}
+
+Future<void> ztDeleteSupportFolder(String name) async {}

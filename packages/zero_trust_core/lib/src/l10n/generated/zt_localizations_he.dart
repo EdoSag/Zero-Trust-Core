@@ -1388,4 +1388,202 @@ class ZtLocalizationsHe extends ZtLocalizations {
 
   @override
   String get tapToCheckForUpdates => 'אפשר להקיש כדי לבדוק עכשיו.';
+
+  @override
+  String get useWithoutAccount => 'שימוש בלי חשבון';
+
+  @override
+  String get useWithoutAccountNote =>
+      'הנתונים שלך נשארים במכשיר הזה, מוצפנים. אפשר להתחבר מאוחר יותר כדי לגבות ולסנכרן.';
+
+  @override
+  String get orUseYourAccount => 'או להשתמש בחשבון Zero-Trust שלך';
+
+  @override
+  String get keepUsingWithoutAccount => 'להמשיך בלי חשבון';
+
+  @override
+  String get passcode => 'קוד גישה';
+
+  @override
+  String get onThisDeviceOnly => 'רק במכשיר הזה';
+
+  @override
+  String get onThisDeviceOnlySubtitle =>
+      'בלי חשבון. שום דבר לא יוצא מהמכשיר הזה.';
+
+  @override
+  String get signInToSync => 'התחברות לגיבוי ולסנכרון';
+
+  @override
+  String get signInToSyncSubtitle => 'הנתונים שבמכשיר הזה יעברו לחשבון שלך';
+
+  @override
+  String get localNoCopyElsewhere =>
+      'אין עותק נוסף של הנתונים האלה. כדאי לייצא אותם מדי פעם, או להתחבר כדי לגבות אותם.';
+
+  @override
+  String get appPasscode => 'קוד גישה לאפליקציה';
+
+  @override
+  String get appPasscodeOff => 'כבוי. נעילת המסך של המכשיר פותחת את האפליקציה.';
+
+  @override
+  String get appPasscodeOn => 'פעיל. נדרש בכל ביטול נעילה של האפליקציה.';
+
+  @override
+  String get setPasscode => 'הגדרת קוד גישה';
+
+  @override
+  String get changePasscode => 'שינוי קוד הגישה';
+
+  @override
+  String get removePasscode => 'הסרת קוד הגישה';
+
+  @override
+  String get newPasscode => 'קוד גישה חדש';
+
+  @override
+  String get confirmPasscode => 'אימות קוד הגישה';
+
+  @override
+  String passcodeTooShort(int count) {
+    return 'צריך לפחות $count תווים.';
+  }
+
+  @override
+  String get passcodesDontMatch => 'קודי הגישה אינם זהים.';
+
+  @override
+  String get passcodeForgetWarning =>
+      'אם קוד הגישה יישכח, לא יהיה אפשר לפתוח את הנתונים שבמכשיר הזה. אין איפוס.';
+
+  @override
+  String get passcodeSet => 'קוד הגישה הוגדר.';
+
+  @override
+  String get passcodeRemoved => 'קוד הגישה הוסר.';
+
+  @override
+  String get confirmItsYou => 'אימות זהות';
+
+  @override
+  String get confirmToChangePasscode =>
+      'יש לאמת את זהותך כדי לשנות את אופן הנעילה של האפליקציה.';
+
+  @override
+  String get errWrongPasscode => 'קוד הגישה שגוי.';
+
+  @override
+  String get errLocalKeyLost =>
+      'המפתח של הנתונים שבמכשיר הזה אבד, ולכן אי אפשר לפתוח אותם. זה יכול לקרות כשמאגר המפתחות של המכשיר מתאפס.';
+
+  @override
+  String get errNeedsAccount => 'לזה צריך חשבון. יש להתחבר כדי להשתמש בזה.';
+
+  @override
+  String get noScreenLock => 'אין נעילת מסך';
+
+  @override
+  String get noScreenLockWarning =>
+      'כל מי שמחזיק את המכשיר יכול לפתוח את האפליקציה. כדאי להגדיר נעילת מסך במכשיר, או קוד גישה לאפליקציה.';
+
+  @override
+  String get unlockToOpenYourData =>
+      'יש לבטל את הנעילה כדי לפתוח את הנתונים שלך';
+
+  @override
+  String get choosePasscodeTitle => 'בחירת קוד גישה';
+
+  @override
+  String get choosePasscodeNoKeyStore =>
+      'במכשיר הזה אין מאגר מפתחות שיגן על הנתונים שלך, ולכן האפליקציה צריכה קוד גישה. הוא נדרש בכל ביטול נעילה של האפליקציה.';
+
+  @override
+  String get moveToAccountTitle => 'להעביר את הנתונים לחשבון שלך?';
+
+  @override
+  String get moveToAccountBody =>
+      'הנתונים שנשמרו במכשיר הזה יתווספו לחשבון שלך, מוצפנים, ויסונכרנו למכשירים האחרים שלך. שום דבר בחשבון לא מוחלף.';
+
+  @override
+  String get moveItNow => 'להעביר עכשיו';
+
+  @override
+  String get movingYourData => 'הנתונים שלך מועברים';
+
+  @override
+  String movedIntoAccount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count פריטים הועברו לחשבון שלך.',
+      one: 'פריט אחד הועבר לחשבון שלך.',
+      zero: 'לא היה מה להעביר.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moveFailed =>
+      'לא הצלחנו להעביר את הנתונים. שום דבר לא אבד. ההעברה תוצע שוב בפעם הבאה.';
+
+  @override
+  String get localDataProtection =>
+      'האפליקציה בשימוש בלי חשבון, ולכן הנתונים שלך נמצאים רק במכשיר הזה. הם מוצפנים במפתח שנוצר במכשיר ונשמר במאגר המפתחות המאובטח שלו; המפתח לעולם לא יוצא ממנו. אם המכשיר אובד או מתאפס, הנתונים אובדים, אלא אם ייצאת אותם או התחברת.';
+
+  @override
+  String get keepCopyQuestion => 'לשמור עותק במכשיר הזה?';
+
+  @override
+  String get keepCopyBody =>
+      'אפשר להמשיך להשתמש באפליקציה אחרי ההתנתקות, עם עותק של הנתונים במכשיר הזה. העותק לא מסונכרן. החשבון שלך שומר הכול, והתחברות מחדש מאחדת בין השניים.';
+
+  @override
+  String get keepCopyAndSignOut => 'לשמור עותק ולהתנתק';
+
+  @override
+  String get keepingACopy => 'מעתיקים את הנתונים למכשיר הזה';
+
+  @override
+  String get keepCopyFailed =>
+      'לא הצלחנו להעתיק הכול למכשיר הזה, ולכן לא התנתקת. כדאי לבדוק את החיבור ולנסות שוב.';
+
+  @override
+  String get backUpThisApp => 'גיבוי האפליקציה הזו';
+
+  @override
+  String get backUpThisAppSubtitle =>
+      'קובץ מוצפן אחד עם הנתונים של האפליקציה הזו. שמרו אותו במקום בטוח: אין עותק בשום מקום אחר.';
+
+  @override
+  String get restoreIntoThisApp =>
+      'לאפליקציה הזו, במכשיר הזה. שינויים חדשים יותר נשמרים.';
+
+  @override
+  String get localBackupPasswordExplained =>
+      'קובץ הגיבוי מוצפן בסיסמה הזו. היא נדרשת לשחזור, ואף אחד לא יכול לשחזר אותה עבורכם.';
+
+  @override
+  String get backupHasNothingForThisApp => 'בגיבוי הזה אין דבר לאפליקציה הזו.';
+
+  @override
+  String lastBackedUp(String date) {
+    return 'גיבוי אחרון: $date. אין עותק בשום מקום אחר.';
+  }
+
+  @override
+  String get allowScreenshots => 'לאפשר צילומי מסך';
+
+  @override
+  String get allowScreenshotsOff =>
+      'כבוי: האפליקציה מוסתרת מצילומי מסך, מהקלטות מסך ומתצוגת האפליקציות האחרונות.';
+
+  @override
+  String get errWeakKeySettings =>
+      'השרת שלח הגדרות מפתח חלשות ממה שהאפליקציה מרשה, ולכן דבר לא נפתח. המידע שלכם בטוח. כדאי לפנות לתמיכה.';
+
+  @override
+  String get allowScreenshotsOn =>
+      'פעיל: צילומי מסך והקלטות מסך יכולים להציג את האפליקציה.';
 }
