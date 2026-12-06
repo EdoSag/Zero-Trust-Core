@@ -4,6 +4,20 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## Unreleased
+
+- **Database: the account's own overview** (migration
+  `20261206090000_account_overview.sql`, for ZT Privacy's ZT account
+  page). `zt_my_sessions()` lists where the account is signed in (start,
+  last use, the app's user agent, address, which one is asking);
+  `zt_end_session(id)` ends one of them, never the asking one;
+  `zt_my_account_overview()` returns, as counts, sizes and dates only,
+  what each app keeps on the server, the shared spaces the account is in
+  and their member counts, its own open invites, Family circles holding
+  its place, live trip links, booking pages and open polls. Only the
+  caller's own rows; no other person's id or address. No app change is
+  needed.
+
 ## 1.3.0
 
 Apps can now be used with no account. Nothing changes for an app until it
