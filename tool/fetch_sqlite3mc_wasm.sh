@@ -16,6 +16,8 @@ sha256_for() {
   case "$1" in
     3.9.1) echo "408a1d9bf8071bfb6e91aba005e6c8e2072c240784e1d199bbd7eb441dd5ea94" ;;
     3.9.2) echo "92f4d05a91b3a89b6d68720cd16c46c1a455c23f4a5c2e447259ed84c168bb2f" ;;
+    # Same file as 3.9.2: that release changed only the Dart side.
+    3.9.3) echo "92f4d05a91b3a89b6d68720cd16c46c1a455c23f4a5c2e447259ed84c168bb2f" ;;
     *) echo "" ;;
   esac
 }

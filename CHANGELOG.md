@@ -6,6 +6,28 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Settings are grouped, with search** (`ZtSettingsPage`). The one long
+  list became a short home: a search box, the account card, the app's own
+  groups, then the shared groups (Security and privacy, Appearance and
+  language, Backup, import and export, About and help, Other Zero-Trust
+  apps). Each opens a page of its own, beside the list on a wide window.
+  Changes a person sees: the app's own settings come right after the
+  account instead of after 20 shared rows; Delete account is the last row
+  of the Account page ("Danger zone" is gone); the theme is one row with a
+  picker; crash reports sit in Security and privacy; the other apps have a
+  page instead of 20 rows on the home. No setting was removed and no
+  stored value or preference key changed.
+  New API: `ZtSettingsPage(groups: [...], backupRows: [...])` with
+  `ZtSettingsGroup` and `ZtSettingsRow` (README, "Settings").
+  **Upgrade notes:** an app builds unchanged: `appSection` rows show on the
+  home under the app's name and `backupSection` rows on the Backup page,
+  but search does not find them, so move them into `groups` /
+  `backupRows`. An app's screen tests that looked for a shared row
+  ("Change password", "Auto-lock", "Language", "Delete account") on the
+  settings screen must open its group first (tap "Security and privacy",
+  the account card, and so on). `onSignedOut` and `onSignIn` are called
+  from the settings home, as before.
+
 - **Database: the account's own overview** (migration
   `20261206090000_account_overview.sql`, for ZT Privacy's ZT account
   page). `zt_my_sessions()` lists where the account is signed in (start,

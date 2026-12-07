@@ -38,7 +38,10 @@ import '../../account/local_vault_providers.dart';
 import '../../account/local_vault.dart';
 import '../auth/zt_passcode_dialog.dart';
 import 'zt_local_vault_tiles.dart';
+import '../../billing/zt_plan.dart';
+import '../../sync/sync_providers.dart';
 import 'zt_plan_tile.dart';
+import 'zt_settings_group.dart';
 import 'zt_storage_tile.dart';
 import 'zt_sync_status_tile.dart';
 import 'zt_updates_tiles.dart';
@@ -63,15 +66,20 @@ final ztBrowserWipeProvider = Provider<Future<void> Function()>(
   },
 );
 
-/// The settings screen every Zero-Trust app shows. Sections and their order
-/// are fixed so the apps feel like one product; apps add their own rows
-/// through [appSection] and [backupSection].
-class ZtSettingsPage extends ConsumerWidget {
+/// The settings screen every Zero-Trust app shows: a short home with a
+/// search box, the account, the app's own groups and the shared groups
+/// (Security and privacy, Appearance and language, Backup, About, the other
+/// apps). Each group opens a page of its own; on a wide window the page
+/// shows beside the list. The shared groups and their order are fixed so
+/// the apps feel like one product; an app adds its own through [groups].
+class ZtSettingsPage extends ConsumerStatefulWidget {
   const ZtSettingsPage({
     super.key,
     required this.onSignedOut,
+    this.groups = const [],
     this.appSection = const [],
     this.backupSection = const [],
+    this.backupRows = const [],
     this.onDataExported,
     this.version,
     this.privacyPolicyUrl,
@@ -91,11 +99,23 @@ class ZtSettingsPage extends ConsumerWidget {
   /// Called after sign-out and after account deletion. Route to sign-in.
   final VoidCallback onSignedOut;
 
-  /// App-specific rows, shown under the app's name.
+  /// The app's own settings, sorted into groups. They show right under the
+  /// account, each as a row that opens its page (or, with
+  /// [ZtSettingsGroup.inline], as rows on the home itself), and the search
+  /// box finds every row in them.
+  final List<ZtSettingsGroup> groups;
+
+  /// App-specific rows shown directly on the home under the app's name.
+  /// The older way to add settings: it still works, but search does not
+  /// find these rows. Prefer [groups].
   final List<Widget> appSection;
 
-  /// Export / import rows. Hidden when empty.
+  /// Export / import rows, shown on the Backup page. Search does not find
+  /// them; prefer [backupRows].
   final List<Widget> backupSection;
+
+  /// The app's export / import rows on the Backup page, found by search.
+  final List<ZtSettingsRow> backupRows;
 
   /// Shows "Export my data" ([ZtExportDataTile]) at the top of Backup and
   /// receives the ZIP file, usually to open the share sheet.
@@ -116,16 +136,17 @@ class ZtSettingsPage extends ConsumerWidget {
 
   final void Function(Uri url)? onOpenUrl;
 
-  /// Shows [ZtSyncStatusTile] under the account. Needs the core's sync
-  /// providers (`ztSyncControllerProvider`).
+  /// Shows [ZtSyncStatusTile] on the Account page and the sync state on
+  /// the account card. Needs the core's sync providers
+  /// (`ztSyncControllerProvider`).
   final bool showSyncStatus;
 
   /// Shows [ZtStorageTile] (how much of the account's server storage is
-  /// used) under the account. Reads `zt_my_storage()`, core 0.9.
+  /// used) on the Account page. Reads `zt_my_storage()`, core 0.9.
   final bool showStorageUsage;
 
-  /// Shows [ZtPlanTile] (the account's plan) under the account. Reads
-  /// `zt_my_plan()`, core 0.11.
+  /// Shows [ZtPlanTile] (the account's plan) on the Account page and the
+  /// plan's name on the account card. Reads `zt_my_plan()`, core 0.11.
   final bool showPlan;
 
   /// Opens the app's plans screen from the plan row. Leave null where the
@@ -150,278 +171,716 @@ class ZtSettingsPage extends ConsumerWidget {
   final bool accountOptional;
 
   /// With [accountOptional] and nobody signed in: shows "Sign in or create
-  /// an account" under Account and opens the app's sign-in from it. Leave
-  /// null to show no Account section while signed out.
+  /// an account" at the top and opens the app's sign-in from it. Leave
+  /// null to show no account card while signed out.
   final VoidCallback? onSignIn;
 
+  /// Ids of the shared groups, for tests and deep links.
+  static const accountGroup = 'zt.account';
+  static const securityGroup = 'zt.security';
+  static const appearanceGroup = 'zt.appearance';
+  static const backupGroup = 'zt.backup';
+  static const aboutGroup = 'zt.about';
+  static const otherAppsGroup = 'zt.apps';
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ZtSettingsPage> createState() => _ZtSettingsPageState();
+}
+
+class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
+  /// The open group: on a phone it covers the home, on a wide window it
+  /// shows beside the list. It is drawn inside this screen rather than as
+  /// a pushed page, so its rows are rebuilt with the app's state like the
+  /// home's are (a covered page stops following providers).
+  String? _selected;
+
+  /// The row a search result pointed at: (group id, row index, a counter
+  /// so that picking the same row twice flashes it again).
+  (String, int, int)? _highlight;
+
+  /// The groups as last built, for the search page.
+  List<ZtSettingsGroup> _groups = const [];
+
+  VoidCallback get onSignedOut => widget.onSignedOut;
+  VoidCallback? get onSignIn => widget.onSignIn;
+  void Function(Uri url)? get onOpenUrl => widget.onOpenUrl;
+
+  /// Back to the settings home, so that what the app does next (sign-in,
+  /// sign-out, lock) starts from there, as it always has.
+  void _closePages() {
+    if (mounted && _selected != null) setState(() => _selected = null);
+  }
+
+  void _open(String id, {int? row}) {
+    setState(() {
+      _highlight = row == null ? null : (id, row, (_highlight?.$3 ?? 0) + 1);
+      _selected = id;
+    });
+  }
+
+  Future<void> _search() async {
+    final groups = _groups;
+    final picked = await Navigator.of(context).push<(String, int)>(
+        MaterialPageRoute(builder: (_) => _SearchPage(groups: groups)));
+    if (picked == null || !mounted) return;
+    final group = _groups.where((g) => g.id == picked.$1).firstOrNull;
+    if (group == null) return;
+    // Something kept outside settings: go there.
+    final row = picked.$2 < group.rows.length ? group.rows[picked.$2] : null;
+    if (row != null && row.isElsewhere) return row.onOpen!();
+    // Rows shown on the home itself are already in view.
+    if (group.inline) return;
+    _open(picked.$1, row: picked.$2);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = ZtL10n.of(context);
     final config = ref.watch(ztAppConfigProvider);
     final account = ref.watch(accountServiceProvider);
-    final themeMode = ref.watch(themeModeProvider);
-    final language = ref.watch(ztLanguageProvider);
-    final autoLock = ref.watch(ztAutoLockProvider);
-    final stayUnlocked = ref.watch(ztStayUnlockedProvider);
-    final caps = ref.watch(ztCapabilitiesProvider);
     final theme = Theme.of(context);
-    // An app that works without an account, and nobody is signed in.
     // The open data is kept on this device only, with no account.
     final local = ref.watch(ztLocalVaultOpenProvider);
-    final signedOut = !local && accountOptional && account.currentEmail == null;
-    final fullBackup =
-        !signedOut && !local && ref.watch(ztBackupFilesProvider) != null;
+    // An app that works without an account, and nobody is signed in.
+    final signedOut =
+        !local && widget.accountOptional && account.currentEmail == null;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(ZtL10n.of(context).settings)),
-      body: ZtReadableListView(
-        children: [
-          if (signedOut && onSignIn != null) ...[
-            _Header(ZtL10n.of(context).account),
-            ListTile(
-              leading: const Icon(Icons.account_circle_outlined),
-              title: Text(ZtL10n.of(context).signInOrCreateAccount),
-              subtitle: Text(ZtL10n.of(context).signInToBackUpAndSync),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: onSignIn,
-            ),
-          ],
-          if (local) ...[
-            _Header(ZtL10n.of(context).account),
-            ListTile(
-              leading: const Icon(Icons.phonelink_lock_outlined),
-              title: Text(ZtL10n.of(context).onThisDeviceOnly),
-              subtitle: Text(ZtL10n.of(context).onThisDeviceOnlySubtitle),
-            ),
-            ListTile(
-              leading: const Icon(Icons.account_circle_outlined),
-              title: Text(ZtL10n.of(context).signInToSync),
-              subtitle: Text(ZtL10n.of(context).signInToSyncSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: onSignIn ??
-                  () {
-                    // Locks the data on this device; `ZtAccountGate` then
-                    // shows sign-in.
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                    ref.read(ztWantsSignInProvider.notifier).ask();
-                  },
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              subtitle: Text(ZtL10n.of(context).localNoCopyElsewhere),
-            ),
-            const ZtBackupTiles(),
-            _Header(ZtL10n.of(context).security),
-            ListTile(
-              leading: const Icon(Icons.lock_clock_outlined),
-              title: Text(ZtL10n.of(context).autoLock),
-              subtitle: Text(_autoLockLabel(autoLock)),
-              onTap: () =>
-                  _pickAutoLock(context, ref, autoLock, false, local: true),
-            ),
-            const ZtLocalLockTiles(),
-            const _ScreenGuardTile(),
-            ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: Text(ZtL10n.of(context).lockNow),
-              onTap: () => ref.read(vaultControllerProvider.notifier).lock(),
-            ),
-            ListTile(
-              leading: const Icon(Icons.verified_user_outlined),
-              title: Text(ZtL10n.of(context).howYourDataIsProtected),
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(ZtL10n.of(context).howYourDataIsProtected),
-                  content: SingleChildScrollView(
-                      child: Text(ZtL10n.of(context).localDataProtection)),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(ZtL10n.of(context).ok)),
+    final accountGroup = signedOut ? null : _accountGroup(context, local);
+    final appGroups = widget.groups;
+    final shared = [
+      _securityGroup(context, local: local, signedOut: signedOut),
+      _appearanceGroup(context),
+      _backupGroup(context, local: local, signedOut: signedOut),
+      _aboutGroup(context),
+      _otherAppsGroup(context),
+    ].nonNulls.toList();
+    final all = [
+      if (accountGroup != null) accountGroup,
+      ...appGroups,
+      ...shared
+    ];
+    _groups = all;
+
+    final wide = ZtTwoPane.showsBoth(context);
+    final chosen = all.where((g) => g.id == _selected && !g.inline).firstOrNull;
+    // A wide window always shows a group beside the list.
+    final selected =
+        chosen ?? (wide ? all.where((g) => !g.inline).firstOrNull : null);
+
+    Widget tile(ZtSettingsGroup g) => ListTile(
+          leading: Icon(g.icon),
+          title: Text(g.title),
+          subtitle: g.summary == null
+              ? null
+              : Text(g.summary!, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: wide ? null : const Icon(Icons.chevron_right),
+          selected: wide && selected?.id == g.id,
+          onTap: () => _open(g.id),
+        );
+
+    final inline = appGroups.where((g) => g.inline).toList();
+    final paged = appGroups.where((g) => !g.inline).toList();
+    final home = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Semantics(
+          button: true,
+          child: Material(
+            color: theme.colorScheme.surfaceContainerHigh,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _search,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.search,
+                        color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(l.searchSettings,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ),
                   ],
                 ),
               ),
             ),
-            const ZtCrashReportsTile(),
+          ),
+        ),
+      ),
+      if (signedOut && onSignIn != null)
+        _AccountCard(
+          icon: Icons.account_circle_outlined,
+          title: l.signInOrCreateAccount,
+          subtitle: l.signInToBackUpAndSync,
+          onTap: onSignIn!,
+        ),
+      if (accountGroup != null)
+        _AccountCard(
+          icon: local
+              ? Icons.phonelink_lock_outlined
+              : Icons.account_circle_outlined,
+          title: local
+              ? l.onThisDeviceOnly
+              : account.currentEmail ?? l.notSignedIn,
+          subtitle: accountGroup.summary,
+          selected: wide && selected?.id == accountGroup.id,
+          onTap: () => _open(accountGroup.id),
+        ),
+      // A scheduled deletion must not wait behind a tap.
+      if (accountGroup != null && !local)
+        ZtPendingDeletionTile(account: account),
+      if (appGroups.isNotEmpty || widget.appSection.isNotEmpty) ...[
+        _Header(config.displayName),
+        for (final g in inline)
+          for (final r in g.rows)
+            if (r.isHeader) _Header(r.title!) else if (!r.isElsewhere) r.child!,
+        ...widget.appSection,
+        for (final g in paged) tile(g),
+      ],
+      _Header(l.settingsForEveryApp),
+      for (final g in shared) tile(g),
+      const SizedBox(height: 24),
+    ];
+
+    Widget body(ZtSettingsGroup group, {required bool showTitle}) => _GroupBody(
+          key: ValueKey((group.id, _highlight)),
+          group: group,
+          showTitle: showTitle,
+          highlightRow: _highlight?.$1 == group.id ? _highlight!.$2 : null,
+        );
+
+    if (wide) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l.settings)),
+        body: ZtTwoPane(
+          list: ListView(children: home),
+          detail: selected == null
+              ? const SizedBox.shrink()
+              : body(selected, showTitle: true),
+        ),
+      );
+    }
+    // On a phone the open group covers the home, which stays in place
+    // underneath (and keeps its scroll position) until Back.
+    return PopScope(
+      canPop: selected == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closePages();
+      },
+      // One Scaffold for both, so a snackbar shows once.
+      child: Scaffold(
+        appBar: selected == null
+            ? AppBar(title: Text(l.settings))
+            : AppBar(
+                leading: BackButton(onPressed: _closePages),
+                title: Text(selected.title),
+              ),
+        body: Stack(
+          children: [
+            Offstage(
+              offstage: selected != null,
+              child: ZtReadableListView(children: home),
+            ),
+            if (selected != null)
+              _SlideIn(
+                key: ValueKey(selected.id),
+                child: Material(
+                  color: theme.scaffoldBackgroundColor,
+                  child: body(selected, showTitle: false),
+                ),
+              ),
           ],
-          if (!signedOut && !local) ...[
-            _Header(ZtL10n.of(context).account),
-            ListTile(
+        ),
+      ),
+    );
+  }
+
+  // ---- The shared groups ------------------------------------------------
+
+  /// The account: who is signed in, plan, storage, sync, password, email,
+  /// sign out and, last, delete account. With data kept on this device
+  /// only: what that means and the way to an account.
+  ZtSettingsGroup _accountGroup(BuildContext context, bool local) {
+    final l = ZtL10n.of(context);
+    final account = ref.watch(accountServiceProvider);
+    final caps = ref.watch(ztCapabilitiesProvider);
+    final theme = Theme.of(context);
+    if (local) {
+      return ZtSettingsGroup(
+        id: ZtSettingsPage.accountGroup,
+        icon: Icons.phonelink_lock_outlined,
+        title: l.account,
+        summary: l.signInToSync,
+        rows: [
+          ZtSettingsRow.plain(ListTile(
+            leading: const Icon(Icons.phonelink_lock_outlined),
+            title: Text(l.onThisDeviceOnly),
+            subtitle: Text(l.onThisDeviceOnlySubtitle),
+          )),
+          ZtSettingsRow(
+            title: l.signInToSync,
+            subtitle: l.signInToSyncSubtitle,
+            keywords: _words(l.kwAccount),
+            child: ListTile(
               leading: const Icon(Icons.account_circle_outlined),
-              title:
-                  Text(account.currentEmail ?? ZtL10n.of(context).notSignedIn),
-              subtitle: Text(ZtL10n.of(context).oneAccountForEveryApp),
+              title: Text(l.signInToSync),
+              subtitle: Text(l.signInToSyncSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                _closePages();
+                if (onSignIn != null) return onSignIn!();
+                // Locks the data on this device; `ZtAccountGate` then
+                // shows sign-in.
+                Navigator.of(context).popUntil((route) => route.isFirst);
+                ref.read(ztWantsSignInProvider.notifier).ask();
+              },
             ),
-            ZtPendingDeletionTile(account: account),
-            if (showSyncStatus) const ZtSyncStatusTile(),
-            if (showPlan) ZtPlanTile(onTap: onOpenPlans),
-            if (showStorageUsage) const ZtStorageTile(),
-            ListTile(
-              leading: const Icon(Icons.password),
-              title: Text(ZtL10n.of(context).changePassword),
-              onTap: () => _changePassword(context, ref),
+          ),
+          ZtSettingsRow.plain(ListTile(
+            leading: const Icon(Icons.info_outline),
+            subtitle: Text(l.localNoCopyElsewhere),
+          )),
+        ],
+      );
+    }
+    final plan = widget.showPlan ? ref.watch(ztPlanProvider).value : null;
+    final planName = plan == null
+        ? null
+        : l.planName(
+            plan.nameFor(Localizations.localeOf(context).languageCode) ??
+                l.planFree);
+    final sync = widget.showSyncStatus
+        ? syncStatusLabel(ref.watch(ztSyncControllerProvider), DateTime.now())
+        : null;
+    final summary =
+        [if (planName != null) planName, if (sync != null) sync].join(' · ');
+    return ZtSettingsGroup(
+      id: ZtSettingsPage.accountGroup,
+      icon: Icons.account_circle_outlined,
+      title: l.account,
+      summary: summary.isEmpty ? l.oneAccountForEveryApp : summary,
+      rows: [
+        ZtSettingsRow.plain(ListTile(
+          leading: const Icon(Icons.account_circle_outlined),
+          title: Text(account.currentEmail ?? l.notSignedIn),
+          subtitle: Text(l.oneAccountForEveryApp),
+        )),
+        ZtSettingsRow.plain(ZtPendingDeletionTile(account: account)),
+        if (widget.showSyncStatus)
+          ZtSettingsRow(
+            title: l.settingsSync,
+            keywords: _words(l.kwSync),
+            child: const ZtSyncStatusTile(),
+          ),
+        if (widget.showPlan)
+          ZtSettingsRow(
+            title: l.settingsPlan,
+            keywords: _words(l.kwPlan),
+            child: ZtPlanTile(onTap: widget.onOpenPlans),
+          ),
+        if (widget.showStorageUsage)
+          ZtSettingsRow(
+            title: l.settingsStorage,
+            keywords: _words(l.kwStorage),
+            child: const ZtStorageTile(),
+          ),
+        ZtSettingsRow(
+          title: l.changePassword,
+          keywords: _words(l.kwAccount),
+          child: ListTile(
+            leading: const Icon(Icons.password),
+            title: Text(l.changePassword),
+            onTap: () => _changePassword(context, ref),
+          ),
+        ),
+        if (account.canChangeEmail)
+          ZtSettingsRow(
+            title: l.changeEmail,
+            subtitle: l.changeEmailSubtitle,
+            keywords: _words(l.kwAccount),
+            child: ListTile(
+              leading: const Icon(Icons.alternate_email),
+              title: Text(l.changeEmail),
+              subtitle: Text(l.changeEmailSubtitle),
+              onTap: () async {
+                final email = await Navigator.push<String>(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ZtChangeEmailScreen()),
+                );
+                if (email == null || !context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(ZtL10n.of(context).emailChangedTo(email))));
+                setState(() {});
+              },
             ),
-            if (account.canChangeEmail)
-              ListTile(
-                leading: const Icon(Icons.alternate_email),
-                title: Text(ZtL10n.of(context).changeEmail),
-                subtitle: Text(ZtL10n.of(context).changeEmailSubtitle),
-                onTap: () async {
-                  final email = await Navigator.push<String>(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const ZtChangeEmailScreen()),
-                  );
-                  if (email == null || !context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(ZtL10n.of(context).emailChangedTo(email))));
-                  (context as Element).markNeedsBuild();
-                },
+          ),
+        ZtSettingsRow(
+          title: l.signOut,
+          keywords: _words(l.kwAccount),
+          child: ListTile(
+            leading: const Icon(Icons.logout),
+            title: Text(l.signOut),
+            onTap: () => _signOut(context, ref),
+          ),
+        ),
+        if (caps.browserSession)
+          ZtSettingsRow(
+            title: l.signOutAndRemoveData,
+            subtitle: l.forSharedOrPublicComputers,
+            child: ListTile(
+              leading: const Icon(Icons.cleaning_services_outlined),
+              title: Text(l.signOutAndRemoveData),
+              subtitle: Text(l.forSharedOrPublicComputers),
+              onTap: () => _signOutAndWipe(context, ref),
+            ),
+          ),
+        const ZtSettingsRow.plain(Divider(height: 32)),
+        ZtSettingsRow(
+          title: l.deleteAccount,
+          subtitle: l.deletesYourDataInEveryZero,
+          keywords: _words(l.kwDeleteAccount),
+          child: ListTile(
+            leading: Icon(Icons.delete_forever_outlined,
+                color: theme.colorScheme.error),
+            title: Text(l.deleteAccount,
+                style: TextStyle(color: theme.colorScheme.error)),
+            subtitle: Text(l.deletesYourDataInEveryZero),
+            onTap: () => _deleteAccount(context, ref),
+          ),
+        ),
+      ],
+    );
+  }
+
+  ZtSettingsGroup? _securityGroup(BuildContext context,
+      {required bool local, required bool signedOut}) {
+    final l = ZtL10n.of(context);
+    final autoLock = ref.watch(ztAutoLockProvider);
+    final stayUnlocked = ref.watch(ztStayUnlockedProvider);
+    final caps = ref.watch(ztCapabilitiesProvider);
+    final crash = ref.watch(ztCrashReporterProvider) != null;
+    final screenshots = ZtSettingsRow(
+      title: l.allowScreenshots,
+      keywords: _words(l.kwScreenshots),
+      child: const _ScreenGuardTile(),
+    );
+    final crashRow = ZtSettingsRow(
+      title: l.crashReports,
+      keywords: _words(l.kwCrashReports),
+      child: const ZtCrashReportsTile(),
+    );
+    final lockNow = ZtSettingsRow(
+      title: l.lockNow,
+      child: ListTile(
+        leading: const Icon(Icons.lock_outline),
+        title: Text(l.lockNow),
+        onTap: () {
+          _closePages();
+          ref.read(vaultControllerProvider.notifier).lock();
+        },
+      ),
+    );
+    if (signedOut) {
+      // Screenshot protection and crash reports need no account. Without
+      // either there is nothing to show.
+      if (!crash && !ZtScreenGuard.supported) return null;
+      return ZtSettingsGroup(
+        id: ZtSettingsPage.securityGroup,
+        icon: Icons.shield_outlined,
+        title: l.securityAndPrivacy,
+        rows: [screenshots, if (crash) crashRow],
+      );
+    }
+    final autoLockText = local || !stayUnlocked
+        ? _autoLockLabel(autoLock)
+        : caps.browserSession
+            ? l.neverRememberedOnThisBrowser
+            : l.neverStaysOpenAfterClosing;
+    final autoLockRow = ZtSettingsRow(
+      title: l.autoLock,
+      keywords: _words(l.kwAutoLock),
+      child: ListTile(
+        leading: const Icon(Icons.lock_clock_outlined),
+        title: Text(l.autoLock),
+        subtitle: Text(autoLockText),
+        onTap: () => _pickAutoLock(
+            context, ref, autoLock, !local && stayUnlocked,
+            local: local),
+      ),
+    );
+    return ZtSettingsGroup(
+      id: ZtSettingsPage.securityGroup,
+      icon: Icons.shield_outlined,
+      title: l.securityAndPrivacy,
+      // The short form of the choice: the home has one line for it.
+      summary: l.autoLockSummary(
+          local || !stayUnlocked ? _autoLockChoice(autoLock) : autoLockText),
+      rows: local
+          ? [
+              autoLockRow,
+              const ZtSettingsRow.plain(ZtLocalLockTiles()),
+              screenshots,
+              lockNow,
+              ZtSettingsRow(
+                title: l.howYourDataIsProtected,
+                keywords: _words(l.kwEncryption),
+                child: ListTile(
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: Text(l.howYourDataIsProtected),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: Text(ZtL10n.of(context).howYourDataIsProtected),
+                      content: SingleChildScrollView(
+                          child: Text(ZtL10n.of(context).localDataProtection)),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(ZtL10n.of(context).ok)),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(ZtL10n.of(context).signOut),
-              onTap: () => _signOut(context, ref),
-            ),
-            if (caps.browserSession)
-              ListTile(
-                leading: const Icon(Icons.cleaning_services_outlined),
-                title: Text(ZtL10n.of(context).signOutAndRemoveData),
-                subtitle: Text(ZtL10n.of(context).forSharedOrPublicComputers),
-                onTap: () => _signOutAndWipe(context, ref),
+              if (crash) crashRow,
+            ]
+          : [
+              autoLockRow,
+              if (caps.browserSession)
+                ZtSettingsRow(
+                  title: l.rememberOnThisBrowser,
+                  child: SwitchListTile(
+                    secondary: const Icon(Icons.bookmark_added_outlined),
+                    title: Text(l.rememberOnThisBrowser),
+                    subtitle: Text(stayUnlocked
+                        ? l.rememberOnThisBrowserOn
+                        : l.rememberOnThisBrowserOff),
+                    value: stayUnlocked,
+                    onChanged: (on) => on
+                        ? _turnOnStayUnlocked(context, ref)
+                        : _turnOffStayUnlocked(ref),
+                  ),
+                ),
+              ZtSettingsRow(
+                title: l.unlockWithBiometrics,
+                subtitle: l.fingerprintOrFaceOnThisDevice,
+                keywords: _words(l.kwBiometrics),
+                child: const _BiometricTile(),
               ),
-            _Header(ZtL10n.of(context).security),
-            ListTile(
-              leading: const Icon(Icons.lock_clock_outlined),
-              title: Text(ZtL10n.of(context).autoLock),
-              subtitle: Text(!stayUnlocked
-                  ? _autoLockLabel(autoLock)
-                  : caps.browserSession
-                      ? ZtL10n.of(context).neverRememberedOnThisBrowser
-                      : ZtL10n.of(context).neverStaysOpenAfterClosing),
-              onTap: () => _pickAutoLock(context, ref, autoLock, stayUnlocked),
-            ),
-            if (caps.browserSession)
-              SwitchListTile(
-                secondary: const Icon(Icons.bookmark_added_outlined),
-                title: Text(ZtL10n.of(context).rememberOnThisBrowser),
-                subtitle: Text(stayUnlocked
-                    ? ZtL10n.of(context).rememberOnThisBrowserOn
-                    : ZtL10n.of(context).rememberOnThisBrowserOff),
-                value: stayUnlocked,
-                onChanged: (on) => on
-                    ? _turnOnStayUnlocked(context, ref)
-                    : _turnOffStayUnlocked(ref),
+              screenshots,
+              lockNow,
+              ZtSettingsRow(
+                title: l.newRecoveryKey,
+                subtitle: l.yourCurrentRecoveryKeyWillStop,
+                child: ListTile(
+                  leading: const Icon(Icons.key_outlined),
+                  title: Text(l.newRecoveryKey),
+                  subtitle: Text(l.yourCurrentRecoveryKeyWillStop),
+                  onTap: () => _newRecoveryKey(context, ref),
+                ),
               ),
-            const _BiometricTile(),
-            const _ScreenGuardTile(),
-            ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: Text(ZtL10n.of(context).lockNow),
-              onTap: () => ref.read(vaultControllerProvider.notifier).lock(),
-            ),
-            ListTile(
-              leading: const Icon(Icons.key_outlined),
-              title: Text(ZtL10n.of(context).newRecoveryKey),
-              subtitle: Text(ZtL10n.of(context).yourCurrentRecoveryKeyWillStop),
-              onTap: () => _newRecoveryKey(context, ref),
-            ),
-            ListTile(
-              leading: const Icon(Icons.verified_user_outlined),
-              title: Text(ZtL10n.of(context).howYourDataIsProtected),
-              subtitle: Text(ZtL10n.of(context).endToEndEncryptionInPlain),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const ZtDataProtectionScreen())),
-            ),
-            const ZtCrashReportsTile(),
-          ],
-          // Crash reports do not need an account, so the row stays when
-          // nobody is signed in (only in apps that set up a reporter).
-          if (signedOut && ref.watch(ztCrashReporterProvider) != null) ...[
-            _Header(ZtL10n.of(context).security),
-            const ZtCrashReportsTile(),
-          ],
-          _Header(ZtL10n.of(context).appearance),
-          ListTile(
+              ZtSettingsRow(
+                title: l.howYourDataIsProtected,
+                subtitle: l.endToEndEncryptionInPlain,
+                keywords: _words(l.kwEncryption),
+                child: ListTile(
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: Text(l.howYourDataIsProtected),
+                  subtitle: Text(l.endToEndEncryptionInPlain),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const ZtDataProtectionScreen())),
+                ),
+              ),
+              if (crash) crashRow,
+            ],
+    );
+  }
+
+  ZtSettingsGroup _appearanceGroup(BuildContext context) {
+    final l = ZtL10n.of(context);
+    final themeMode = ref.watch(themeModeProvider);
+    final language = ref.watch(ztLanguageProvider);
+    final languageName =
+        language == null ? l.languagePhone : ZtLanguages.nativeName(language);
+    return ZtSettingsGroup(
+      id: ZtSettingsPage.appearanceGroup,
+      icon: Icons.palette_outlined,
+      title: l.appearanceAndLanguage,
+      summary: '$languageName · ${_themeLabel(l, themeMode)}',
+      rows: [
+        ZtSettingsRow(
+          title: l.language,
+          keywords: _words(l.kwLanguage),
+          child: ListTile(
             leading: const Icon(Icons.language),
-            title: Text(ZtL10n.of(context).language),
-            subtitle: Text(language == null
-                ? ZtL10n.of(context).languagePhone
-                : ZtLanguages.nativeName(language)),
+            title: Text(l.language),
+            subtitle: Text(languageName),
             onTap: () => _pickLanguage(context, ref, language),
           ),
+        ),
+        ZtSettingsRow(
+          title: l.theme,
+          keywords: _words(l.kwTheme),
+          child: ListTile(
+            leading: const Icon(Icons.brightness_6_outlined),
+            title: Text(l.theme),
+            subtitle: Text(_themeLabel(l, themeMode)),
+            onTap: () => _pickTheme(context, themeMode),
+          ),
+        ),
+        ZtSettingsRow(
+          title: l.useWallpaperColours,
+          subtitle: l.matchYourPhonesThemeInsteadOf,
+          keywords: _words(l.kwTheme),
+          child: const _DynamicColorTile(),
+        ),
+      ],
+    );
+  }
+
+  static String _themeLabel(ZtLocalizations l, ThemeMode mode) =>
+      switch (mode) {
+        ThemeMode.system => l.systemDefault,
+        ThemeMode.light => l.light,
+        ThemeMode.dark => l.dark,
+      };
+
+  Future<void> _pickTheme(BuildContext context, ThemeMode current) async {
+    final picked = await showDialog<ThemeMode>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(ZtL10n.of(context).theme),
+        children: [
           RadioGroup<ThemeMode>(
-            groupValue: themeMode,
-            onChanged: (m) => ref.read(themeModeProvider.notifier).set(m!),
+            groupValue: current,
+            onChanged: (m) => Navigator.pop(context, m),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                RadioListTile(
-                    value: ThemeMode.system,
-                    title: Text(ZtL10n.of(context).systemDefault)),
-                RadioListTile(
-                    value: ThemeMode.light,
-                    title: Text(ZtL10n.of(context).light)),
-                RadioListTile(
-                    value: ThemeMode.dark,
-                    title: Text(ZtL10n.of(context).dark)),
+                for (final m in ThemeMode.values)
+                  RadioListTile(
+                      value: m,
+                      title: Text(_themeLabel(ZtL10n.of(context), m))),
               ],
             ),
           ),
-          const _DynamicColorTile(),
-          // Screenshot protection covers the app with or without an
-          // account, so the switch stays when nobody is signed in.
-          if (signedOut) const _ScreenGuardTile(),
-          if (backupSection.isNotEmpty ||
-              fullBackup ||
-              (onDataExported != null && !signedOut)) ...[
-            _Header(ZtL10n.of(context).backup),
-            if (onDataExported != null && !signedOut)
-              ZtExportDataTile(onExported: onDataExported!),
-            if (fullBackup) const ZtBackupTiles(),
-            ...backupSection,
-          ],
-          if (appSection.isNotEmpty) ...[
-            _Header(config.displayName),
-            ...appSection,
-          ],
-          _Header(ZtL10n.of(context).about),
-          ListTile(
-            leading: const Icon(Icons.shield_outlined),
-            title: Text(config.displayName),
-            subtitle: Text([
-              if (version != null) ZtL10n.of(context).versionLabel(version!),
-              ZtL10n.of(context).endToEndEncryptedWeCant,
-            ].join(' · ')),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    await ref.read(themeModeProvider.notifier).set(picked);
+  }
+
+  ZtSettingsGroup? _backupGroup(BuildContext context,
+      {required bool local, required bool signedOut}) {
+    final l = ZtL10n.of(context);
+    final files = ref.watch(ztBackupFilesProvider) != null;
+    final export = widget.onDataExported != null && !signedOut && !local;
+    final backupFile = !signedOut && files;
+    if (!export &&
+        !backupFile &&
+        widget.backupSection.isEmpty &&
+        widget.backupRows.isEmpty) {
+      return null;
+    }
+    return ZtSettingsGroup(
+      id: ZtSettingsPage.backupGroup,
+      icon: Icons.settings_backup_restore,
+      title: l.backupImportExport,
+      summary: l.backupSummary,
+      rows: [
+        if (export)
+          ZtSettingsRow(
+            title: l.exportMyData,
+            keywords: _words(l.kwBackup),
+            child: ZtExportDataTile(onExported: widget.onDataExported!),
           ),
-          const ZtUpdatesTiles(),
-          if (onOpenUrl != null) ...[
-            ListTile(
+        if (backupFile)
+          ZtSettingsRow(
+            title: l.backupFile,
+            keywords: _words(l.kwBackup),
+            child: const ZtBackupTiles(),
+          ),
+        ...widget.backupRows,
+        for (final w in widget.backupSection) ZtSettingsRow.plain(w),
+      ],
+    );
+  }
+
+  ZtSettingsGroup _aboutGroup(BuildContext context) {
+    final l = ZtL10n.of(context);
+    final config = ref.watch(ztAppConfigProvider);
+    final version = widget.version;
+    return ZtSettingsGroup(
+      id: ZtSettingsPage.aboutGroup,
+      icon: Icons.help_outline,
+      title: l.aboutAndHelp,
+      summary: version == null ? null : l.versionLabel(version),
+      rows: [
+        ZtSettingsRow.plain(ListTile(
+          leading: const Icon(Icons.shield_outlined),
+          title: Text(config.displayName),
+          subtitle: Text([
+            if (version != null) l.versionLabel(version),
+            l.endToEndEncryptedWeCant,
+          ].join(' · ')),
+        )),
+        ZtSettingsRow(
+          title: l.settingsUpdates,
+          keywords: _words(l.kwUpdates),
+          child: const ZtUpdatesTiles(),
+        ),
+        if (onOpenUrl != null) ...[
+          ZtSettingsRow(
+            title: l.helpAndFeedback,
+            keywords: _words(l.kwHelp),
+            child: ListTile(
               leading: const Icon(Icons.help_outline),
-              title: Text(ZtL10n.of(context).helpAndFeedback),
-              onTap: () => onOpenUrl!(supportUrl ?? ztSupportUrl),
+              title: Text(l.helpAndFeedback),
+              onTap: () => onOpenUrl!(widget.supportUrl ?? ztSupportUrl),
             ),
-            if (showSponsor && config.channel.allowsExternalPayments)
-              ListTile(
+          ),
+          if (widget.showSponsor && config.channel.allowsExternalPayments)
+            ZtSettingsRow(
+              title: l.sponsorProject,
+              subtitle: l.sponsorProjectSubtitle,
+              child: ListTile(
                 leading: const Icon(Icons.favorite_outline),
-                title: Text(ZtL10n.of(context).sponsorProject),
-                subtitle: Text(ZtL10n.of(context).sponsorProjectSubtitle),
+                title: Text(l.sponsorProject),
+                subtitle: Text(l.sponsorProjectSubtitle),
                 trailing: const Icon(Icons.open_in_new, size: 20),
                 onTap: () => onOpenUrl!(ZtSuite.sponsorUrl),
               ),
-            ListTile(
+            ),
+          ZtSettingsRow(
+            title: l.privacyPolicy,
+            child: ListTile(
               leading: const Icon(Icons.policy_outlined),
-              title: Text(ZtL10n.of(context).privacyPolicy),
-              onTap: () => onOpenUrl!(privacyPolicyUrl ?? ztPrivacyPolicyUrl),
+              title: Text(l.privacyPolicy),
+              onTap: () =>
+                  onOpenUrl!(widget.privacyPolicyUrl ?? ztPrivacyPolicyUrl),
             ),
-            ListTile(
+          ),
+          ZtSettingsRow(
+            title: l.termsOfUse,
+            child: ListTile(
               leading: const Icon(Icons.gavel_outlined),
-              title: Text(ZtL10n.of(context).termsOfUse),
-              onTap: () => onOpenUrl!(termsUrl ?? ztTermsUrl),
+              title: Text(l.termsOfUse),
+              onTap: () => onOpenUrl!(widget.termsUrl ?? ztTermsUrl),
             ),
-          ],
-          ListTile(
+          ),
+        ],
+        ZtSettingsRow(
+          title: l.openSourceLicences,
+          child: ListTile(
             leading: const Icon(Icons.description_outlined),
-            title: Text(ZtL10n.of(context).openSourceLicences),
+            title: Text(l.openSourceLicences),
             onTap: () => showLicensePage(
               context: context,
               applicationName: config.displayName,
@@ -432,37 +891,45 @@ class ZtSettingsPage extends ConsumerWidget {
               ),
             ),
           ),
-          if (showOtherApps && onOpenUrl != null) ...[
-            _Header(ZtL10n.of(context).otherZeroTrustApps),
-            for (final app in ZtSuite.apps)
-              if (app.appId != config.appId && app.available)
-                ListTile(
-                  leading: ZtBrandMark(app: app, size: 40),
-                  title: Text(app.fullName),
-                  subtitle: Text(app.hasAccount
-                      ? ZtL10n.of(context)
-                          .taglineSameAccount(_tagline(context, app))
-                      : _tagline(context, app)),
-                  trailing: const Icon(Icons.open_in_new, size: 20),
-                  onTap: () => onOpenUrl!(app.storeUrl(config.channel)),
-                ),
-          ],
-          if (!signedOut && !local) ...[
-            _Header(ZtL10n.of(context).dangerZone),
-            ListTile(
-              leading: Icon(Icons.delete_forever_outlined,
-                  color: theme.colorScheme.error),
-              title: Text(ZtL10n.of(context).deleteAccount,
-                  style: TextStyle(color: theme.colorScheme.error)),
-              subtitle: Text(ZtL10n.of(context).deletesYourDataInEveryZero),
-              onTap: () => _deleteAccount(context, ref),
-            ),
-          ],
-          const SizedBox(height: 24),
-        ],
-      ),
+        ),
+      ],
     );
   }
+
+  ZtSettingsGroup? _otherAppsGroup(BuildContext context) {
+    if (!widget.showOtherApps || onOpenUrl == null) return null;
+    final l = ZtL10n.of(context);
+    final config = ref.watch(ztAppConfigProvider);
+    final apps = [
+      for (final app in ZtSuite.apps)
+        if (app.appId != config.appId && app.available) app,
+    ];
+    return ZtSettingsGroup(
+      id: ZtSettingsPage.otherAppsGroup,
+      icon: Icons.apps,
+      title: l.otherZeroTrustApps,
+      summary: l.otherAppsSummary(apps.length),
+      rows: [
+        for (final app in apps)
+          ZtSettingsRow(
+            title: app.fullName,
+            subtitle: _tagline(context, app),
+            child: ListTile(
+              leading: ZtBrandMark(app: app, size: 40),
+              title: Text(app.fullName),
+              subtitle: Text(app.hasAccount
+                  ? l.taglineSameAccount(_tagline(context, app))
+                  : _tagline(context, app)),
+              trailing: const Icon(Icons.open_in_new, size: 20),
+              onTap: () => onOpenUrl!(app.storeUrl(config.channel)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Search words kept as one translated, space-separated string.
+  static List<String> _words(String text) => text.split(' ');
 
   /// The app's one-line description in the current language.
   static String _tagline(BuildContext context, ZtSuiteApp app) {
@@ -689,9 +1156,11 @@ class ZtSettingsPage extends ConsumerWidget {
         if (copied != true) return;
       }
     }
+    final done = onSignedOut;
+    _closePages();
     ref.read(vaultControllerProvider.notifier).lock();
     await account.signOut();
-    onSignedOut();
+    done();
   }
 
   /// For a shared or public computer: signs out, then removes everything
@@ -718,6 +1187,8 @@ class ZtSettingsPage extends ConsumerWidget {
     if (go != true) return;
     final account = ref.read(accountServiceProvider);
     final wipe = ref.read(ztBrowserWipeProvider);
+    final done = onSignedOut;
+    _closePages();
     // Locking closes the local store, which the browser needs before it
     // can delete it.
     ref.read(vaultControllerProvider.notifier).lock();
@@ -727,7 +1198,7 @@ class ZtSettingsPage extends ConsumerWidget {
       // Offline: the session is removed from this browser all the same.
     }
     await wipe();
-    onSignedOut();
+    done();
   }
 
   Future<void> _pickLanguage(
@@ -809,9 +1280,8 @@ class ZtSettingsPage extends ConsumerWidget {
 
   /// Removes this app's local store for a deleted account. Best effort: the
   /// file is encrypted under keys that no longer exist anywhere.
-  static Future<void> _deleteLocalData(WidgetRef ref, String userId) async {
+  static Future<void> _deleteLocalData(String appId, String userId) async {
     try {
-      final appId = ref.read(ztAppConfigProvider).dataAppId;
       await ZtLocalStore.deleteFiles(
           await ZtLocalStore.pathFor(appId: appId, userId: userId));
       if (kIsWeb) {
@@ -855,9 +1325,12 @@ class ZtSettingsPage extends ConsumerWidget {
           ),
         );
       }
+      final done = onSignedOut;
+      final appId = ref.read(ztAppConfigProvider).dataAppId;
+      _closePages();
       ref.read(vaultControllerProvider.notifier).lock();
-      if (userId != null) await _deleteLocalData(ref, userId);
-      onSignedOut();
+      if (userId != null) await _deleteLocalData(appId, userId);
+      done();
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -1287,4 +1760,265 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
       ],
     );
   }
+}
+
+/// The account at the top of the settings home.
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: selected ? scheme.primaryContainer : scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: CircleAvatar(
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+            child: Icon(icon),
+          ),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: subtitle == null
+              ? null
+              : Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_right),
+          textColor: scheme.onSecondaryContainer,
+          iconColor: scheme.onSecondaryContainer,
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
+/// A short fade and slide for a group opening over the settings home.
+class _SlideIn extends StatelessWidget {
+  const _SlideIn({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        builder: (context, t, child) => Opacity(
+          opacity: t,
+          child: FractionalTranslation(
+            translation: Offset(
+                (Directionality.of(context) == TextDirection.rtl ? -1 : 1) *
+                    0.06 *
+                    (1 - t),
+                0),
+            child: child,
+          ),
+        ),
+        child: child,
+      );
+}
+
+/// The rows of one group, in a readable column. [highlightRow] is scrolled
+/// into view and flashed once: the row a search result pointed at.
+class _GroupBody extends StatefulWidget {
+  const _GroupBody({
+    super.key,
+    required this.group,
+    this.highlightRow,
+    this.showTitle = false,
+  });
+
+  final ZtSettingsGroup group;
+  final int? highlightRow;
+
+  /// Beside the list on a wide window there is no app bar to name the
+  /// group.
+  final bool showTitle;
+
+  @override
+  State<_GroupBody> createState() => _GroupBodyState();
+}
+
+class _GroupBodyState extends State<_GroupBody>
+    with SingleTickerProviderStateMixin {
+  final _target = GlobalKey();
+  late final AnimationController _flash = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.highlightRow == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _target.currentContext;
+      if (row == null || !mounted) return;
+      Scrollable.ensureVisible(row, alignment: 0.3);
+      _flash.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.group.rows;
+    final tint = Theme.of(context).colorScheme.primaryContainer;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: ZtLayout.readablePadding(constraints,
+            base: const EdgeInsets.only(top: 8, bottom: 24)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showTitle) _Header(widget.group.title),
+            for (final (i, r) in rows.indexed)
+              if (r.isElsewhere)
+                const SizedBox.shrink()
+              else if (r.isHeader)
+                _Header(r.title!)
+              else if (i == widget.highlightRow)
+                AnimatedBuilder(
+                  key: _target,
+                  animation: _flash,
+                  builder: (context, child) => Material(
+                    color: tint.withValues(
+                        alpha: _flash.isAnimating || _flash.isCompleted
+                            ? 1 - Curves.easeIn.transform(_flash.value)
+                            : 1),
+                    child: child,
+                  ),
+                  child: r.child,
+                )
+              else
+                r.child!,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Search over every setting in the app. Pops with (group id, row index)
+/// of the picked result.
+class _SearchPage extends StatefulWidget {
+  const _SearchPage({required this.groups});
+
+  final List<ZtSettingsGroup> groups;
+
+  @override
+  State<_SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<_SearchPage> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = ZtL10n.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: _query,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: l.searchSettings,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        actions: [
+          if (_query.text.isNotEmpty)
+            IconButton(
+              tooltip: l.clear,
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(_query.clear),
+            ),
+        ],
+      ),
+      body: Builder(
+        builder: (context) {
+          final hits = ztSearchSettings(widget.groups, _query.text);
+          if (_query.text.trim().isEmpty) return const SizedBox.shrink();
+          if (hits.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child:
+                    Semantics(liveRegion: true, child: Text(l.noSettingsFound)),
+              ),
+            );
+          }
+          return ZtReadableListView(
+            children: [
+              for (final (group, index) in hits)
+                ListTile(
+                  leading: Icon(group.icon),
+                  title: Text(group.rows[index].title!),
+                  subtitle: Text(group.title),
+                  onTap: () => Navigator.pop(context, (group.id, index)),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The rows of [groups] that match [query]: every word of the query must
+/// appear in the row's title, subtitle, search words or its group's name.
+/// Rows whose title matches come first.
+List<(ZtSettingsGroup, int)> ztSearchSettings(
+    List<ZtSettingsGroup> groups, String query) {
+  final words = query.toLowerCase().split(RegExp(r'\s+'))
+    ..removeWhere((w) => w.isEmpty);
+  if (words.isEmpty) return const [];
+  final inTitle = <(ZtSettingsGroup, int)>[];
+  final elsewhere = <(ZtSettingsGroup, int)>[];
+  for (final group in groups) {
+    for (final (i, row) in group.rows.indexed) {
+      if (!row.searchable) continue;
+      final title = row.title!.toLowerCase();
+      final rest = [row.subtitle ?? '', ...row.keywords, group.title]
+          .join(' ')
+          .toLowerCase();
+      if (words.every(title.contains)) {
+        inTitle.add((group, i));
+      } else if (words.every((w) => title.contains(w) || rest.contains(w))) {
+        elsewhere.add((group, i));
+      }
+    }
+  }
+  return [...inTitle, ...elsewhere];
 }

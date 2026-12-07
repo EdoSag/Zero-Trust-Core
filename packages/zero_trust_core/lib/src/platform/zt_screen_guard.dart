@@ -22,13 +22,13 @@ class ZtScreenGuard {
 
   static const _channel = MethodChannel('bz.zerotrust.core/screen_guard');
 
-  static bool get _supported =>
+  static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Whether the screen is guarded now, or null where there is no such
   /// guard (everything but Android).
   static Future<bool?> isOn() async {
-    if (!_supported) return null;
+    if (!supported) return null;
     try {
       final state = await _channel.invokeMapMethod<String, Object?>('state');
       final on = state?['on'];
@@ -43,7 +43,7 @@ class ZtScreenGuard {
   /// Allows screenshots ([allow] true) or guards the screen again. Takes
   /// effect at once and is remembered.
   static Future<void> allowScreenshots(bool allow) async {
-    if (!_supported) return;
+    if (!supported) return;
     await _channel.invokeMethod<void>('setAllowScreenshots', {'allow': allow});
   }
 }

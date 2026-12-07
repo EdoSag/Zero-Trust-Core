@@ -2593,6 +2593,198 @@ abstract class ZtLocalizations {
   /// In en, this message translates to:
   /// **'On: screenshots and screen recordings can show this app.'**
   String get allowScreenshotsOn;
+
+  /// No description provided for @searchSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get searchSettings;
+
+  /// No description provided for @noSettingsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No setting matches. Try another word.'**
+  String get noSettingsFound;
+
+  /// No description provided for @settingsForEveryApp.
+  ///
+  /// In en, this message translates to:
+  /// **'For every Zero-Trust app'**
+  String get settingsForEveryApp;
+
+  /// No description provided for @securityAndPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Security and privacy'**
+  String get securityAndPrivacy;
+
+  /// No description provided for @appearanceAndLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance and language'**
+  String get appearanceAndLanguage;
+
+  /// No description provided for @backupImportExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup, import and export'**
+  String get backupImportExport;
+
+  /// No description provided for @backupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Export your data, backup file, import'**
+  String get backupSummary;
+
+  /// No description provided for @aboutAndHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'About and help'**
+  String get aboutAndHelp;
+
+  /// No description provided for @theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get theme;
+
+  /// No description provided for @backupFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup file'**
+  String get backupFile;
+
+  /// No description provided for @settingsSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get settingsSync;
+
+  /// No description provided for @settingsPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get settingsPlan;
+
+  /// No description provided for @settingsStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get settingsStorage;
+
+  /// No description provided for @settingsUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get settingsUpdates;
+
+  /// No description provided for @clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// No description provided for @kwAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'account email password login'**
+  String get kwAccount;
+
+  /// No description provided for @kwSync.
+  ///
+  /// In en, this message translates to:
+  /// **'sync synced cloud'**
+  String get kwSync;
+
+  /// No description provided for @kwPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'plan subscription plus upgrade'**
+  String get kwPlan;
+
+  /// No description provided for @kwStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'storage space quota'**
+  String get kwStorage;
+
+  /// No description provided for @kwDeleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'delete remove erase close account'**
+  String get kwDeleteAccount;
+
+  /// No description provided for @kwScreenshots.
+  ///
+  /// In en, this message translates to:
+  /// **'screenshot screen recording capture'**
+  String get kwScreenshots;
+
+  /// No description provided for @kwCrashReports.
+  ///
+  /// In en, this message translates to:
+  /// **'crash error report bug'**
+  String get kwCrashReports;
+
+  /// No description provided for @kwAutoLock.
+  ///
+  /// In en, this message translates to:
+  /// **'lock pin passcode timeout password'**
+  String get kwAutoLock;
+
+  /// No description provided for @kwEncryption.
+  ///
+  /// In en, this message translates to:
+  /// **'encryption encrypted privacy security'**
+  String get kwEncryption;
+
+  /// No description provided for @kwBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'fingerprint face biometric unlock'**
+  String get kwBiometrics;
+
+  /// No description provided for @kwLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'language hebrew english'**
+  String get kwLanguage;
+
+  /// No description provided for @kwTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'dark light mode colour color night'**
+  String get kwTheme;
+
+  /// No description provided for @kwBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'backup export restore download copy'**
+  String get kwBackup;
+
+  /// No description provided for @kwUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'update version new release'**
+  String get kwUpdates;
+
+  /// No description provided for @kwHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'help support contact feedback'**
+  String get kwHelp;
+
+  /// No description provided for @autoLockSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-lock: {choice}'**
+  String autoLockSummary(String choice);
+
+  /// No description provided for @otherAppsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} apps, one account'**
+  String otherAppsSummary(int count);
 }
 
 class _ZtLocalizationsDelegate extends LocalizationsDelegate<ZtLocalizations> {

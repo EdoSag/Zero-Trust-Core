@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 /// Z22: deleting waits 7 days, and every app offers to keep the account.
 void main() {
@@ -63,6 +64,7 @@ void main() {
     await tester
         .pumpWidget(app(ZtSettingsPage(onSignedOut: () => signedOut++)));
     await settle(tester);
+    await openSettingsGroup(tester, accountCard);
 
     await tester.scrollUntilVisible(find.text('Delete account'), 100);
     await tester.tap(find.text('Delete account'));
@@ -164,6 +166,7 @@ void main() {
         app(ZtSettingsPage(onSignedOut: () {}), locale: const Locale('he')));
     await settle(tester);
 
+    // On the settings home itself, right under the account.
     final tile = find.text('החשבון שלך מתוזמן למחיקה');
     expect(tile, findsOneWidget);
     expectOnScreen(tester, tile);

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 import 'support/fake_sync_backend.dart';
 
 const email = 'edo@example.com';
@@ -334,7 +335,7 @@ void main() {
   testWidgets(
       'settings without an account: local rows only, passcode can be set',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.physicalSize = const Size(600, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(app(home: ZtSettingsPage(onSignedOut: () {})));
@@ -343,17 +344,23 @@ void main() {
         .tap(find.widgetWithText(FilledButton, 'Use without an account'));
     await settle(tester);
 
+    // The card on top says where the data is, and opens the way to an
+    // account; none of the account's own rows are there.
     expect(find.text('On this device only'), findsOneWidget);
+    await openSettingsGroup(tester, 'On this device only');
     expect(find.text('Sign in to back up and sync'), findsOneWidget);
-    expect(find.text('No screen lock'), findsOneWidget);
     for (final accountOnly in [
       'Sign out',
       'Change password',
-      'New recovery key',
       'Delete account',
     ]) {
       expect(find.text(accountOnly), findsNothing, reason: accountOnly);
     }
+    await closeSettingsGroup(tester);
+
+    await openSettingsGroup(tester, securityGroup);
+    expect(find.text('No screen lock'), findsOneWidget);
+    expect(find.text('New recovery key'), findsNothing);
 
     await tester.tap(find.text('App passcode'));
     await settle(tester);
@@ -419,11 +426,13 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(guard, null));
       await tester.pumpWidget(app(home: ZtSettingsPage(onSignedOut: () {})));
       await settle(tester);
-      expect(find.text('On this device only'), findsOneWidget);
+      // On this wide window: the card, and the Account page beside it.
+      expect(find.text('On this device only'), findsNWidgets(2));
       expect((vaultOf(tester) as VaultUnlocked).local, isTrue);
       // Screenshot protection can be changed without an account too.
-      expect(
-          find.text('Allow screenshots', skipOffstage: false), findsOneWidget);
+      await tester.tap(find.text(securityGroup));
+      await settle(tester);
+      expect(find.text('Allow screenshots'), findsOneWidget);
     });
 
     testWidgets('"Sign out" alone keeps nothing on the device', (tester) async {
@@ -481,6 +490,7 @@ void main() {
         updatedAt: DateTime.utc(2026, 11, 1),
         json: const {'title': 'Only here'}));
 
+    await openSettingsGroup(tester, backupGroup);
     await tester.tap(find.text('Back up this app'));
     await settle(tester);
     expect(find.textContaining('account password'), findsNothing);

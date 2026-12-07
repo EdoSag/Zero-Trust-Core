@@ -7,6 +7,7 @@ import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
 import 'support/fake_sync_backend.dart';
+import 'support/settings_nav.dart';
 
 /// S-5: one encrypted backup file with every app's data.
 void main() {
@@ -352,6 +353,7 @@ void main() {
             pick: () async => saved,
           )));
       await settle(tester);
+      await openSettingsGroup(tester, backupGroup);
 
       await tester.scrollUntilVisible(find.text('Back up everything'), 100);
       final backup = tester.getRect(find.byKey(const Key('zt-backup')));

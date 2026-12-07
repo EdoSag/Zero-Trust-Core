@@ -1586,4 +1586,104 @@ class ZtLocalizationsHe extends ZtLocalizations {
   @override
   String get allowScreenshotsOn =>
       'פעיל: צילומי מסך והקלטות מסך יכולים להציג את האפליקציה.';
+
+  @override
+  String get searchSettings => 'חיפוש בהגדרות';
+
+  @override
+  String get noSettingsFound => 'לא נמצאה הגדרה מתאימה. נסו מילה אחרת.';
+
+  @override
+  String get settingsForEveryApp => 'לכל אפליקציות Zero-Trust';
+
+  @override
+  String get securityAndPrivacy => 'אבטחה ופרטיות';
+
+  @override
+  String get appearanceAndLanguage => 'מראה ושפה';
+
+  @override
+  String get backupImportExport => 'גיבוי, ייבוא וייצוא';
+
+  @override
+  String get backupSummary => 'ייצוא המידע, קובץ גיבוי, ייבוא';
+
+  @override
+  String get aboutAndHelp => 'מידע ועזרה';
+
+  @override
+  String get theme => 'ערכת נושא';
+
+  @override
+  String get backupFile => 'קובץ גיבוי';
+
+  @override
+  String get settingsSync => 'סנכרון';
+
+  @override
+  String get settingsPlan => 'תוכנית';
+
+  @override
+  String get settingsStorage => 'אחסון';
+
+  @override
+  String get settingsUpdates => 'עדכונים';
+
+  @override
+  String get clear => 'ניקוי';
+
+  @override
+  String get kwAccount => 'חשבון אימייל מייל סיסמה התחברות';
+
+  @override
+  String get kwSync => 'סנכרון מסונכרן ענן';
+
+  @override
+  String get kwPlan => 'תוכנית מנוי פלוס שדרוג';
+
+  @override
+  String get kwStorage => 'אחסון מקום נפח';
+
+  @override
+  String get kwDeleteAccount => 'מחיקה מחיקת הסרה סגירת חשבון';
+
+  @override
+  String get kwScreenshots => 'צילום מסך הקלטת מסך';
+
+  @override
+  String get kwCrashReports => 'קריסה שגיאה דיווח באג תקלה';
+
+  @override
+  String get kwAutoLock => 'נעילה קוד סיסמה זמן';
+
+  @override
+  String get kwEncryption => 'הצפנה מוצפן פרטיות אבטחה';
+
+  @override
+  String get kwBiometrics => 'טביעת אצבע פנים ביומטרי פתיחה';
+
+  @override
+  String get kwLanguage => 'שפה עברית אנגלית';
+
+  @override
+  String get kwTheme => 'כהה בהיר מצב צבע לילה';
+
+  @override
+  String get kwBackup => 'גיבוי ייצוא שחזור הורדה העתק';
+
+  @override
+  String get kwUpdates => 'עדכון גרסה חדש';
+
+  @override
+  String get kwHelp => 'עזרה תמיכה יצירת קשר משוב';
+
+  @override
+  String autoLockSummary(String choice) {
+    return 'נעילה אוטומטית: $choice';
+  }
+
+  @override
+  String otherAppsSummary(int count) {
+    return '$count אפליקציות, חשבון אחד';
+  }
 }

@@ -72,8 +72,65 @@ ProviderScope(
 `ZtForgotPasswordScreen`, `ZtResetPasswordScreen` and `ZtSettingsPage` are the
 same in every app. Each auth screen hands back an `UnlockResult`; pass its
 `dek` to `vaultControllerProvider.notifier.unlock`, and when
-`newRecoveryKey` is set, show `ZtRecoveryKeyScreen` first. Apps add their own
-settings rows through `ZtSettingsPage(appSection: [...], backupSection: [...])`.
+`newRecoveryKey` is set, show `ZtRecoveryKeyScreen` first.
+
+### Settings
+
+`ZtSettingsPage` is a short home, the same shape in every app: a search
+box, the account card, the app's own groups, then the shared groups
+(Security and privacy, Appearance and language, Backup, import and export,
+About and help, Other Zero-Trust apps). Each row shows its current state in
+one line and opens a page of its own; on a tablet or desktop window the
+page shows beside the list. Delete account is the last row of the Account
+page.
+
+An app sorts its settings into groups by subject and passes them in
+`build`, so the rows follow its state:
+
+```dart
+ZtSettingsPage(
+  onSignedOut: ...,
+  groups: [
+    ZtSettingsGroup(
+      id: 'downloads',
+      icon: Icons.download_outlined,
+      title: l.downloads,
+      summary: s.wifiOnly ? l.wifiOnly : l.anyNetwork, // the line on the home
+      rows: [
+        ZtSettingsRow(
+          title: l.downloadWifiOnly,          // what search shows and matches
+          keywords: l.kwDownloads.split(' '), // extra words, translated
+          child: SwitchListTile(...),
+        ),
+        // A list tile with a Text title: title and subtitle are read from it.
+        ZtSettingsRow.tile(ListTile(title: Text(l.saveDownloadsTo), ...)),
+        ZtSettingsRow.header(l.advanced),     // splits a long page
+        ZtSettingsRow.plain(...),             // shown, not searched
+        // Kept in the app's own menu, but people look for it here:
+        // on no page, found by search, and the result opens it.
+        ZtSettingsRow.elsewhere(title: l.downloadedFiles, onOpen: ...),
+      ],
+    ),
+  ],
+  backupRows: [...], // the app's imports and exports, on the Backup page
+)
+```
+
+Rules that keep the apps alike: two to seven groups; about seven rows on a
+page, rarely used ones under an "Advanced" header; the names
+"Notifications", "Home screen widget", "Connected apps" and "Import" for
+groups that repeat across apps; lists a person manages (templates,
+folders, blocked numbers) belong in the app's own menu, not in settings.
+An app with five or fewer settings marks its one group `inline: true`, and
+the rows show on the home itself under the app's name.
+
+The search box finds every `ZtSettingsRow` (the shared ones and the
+app's) by title, subtitle, `keywords` and group name, opens the group and
+flashes the row. `ztSearchSettings` is the matching, for tests.
+
+`appSection` and `backupSection` (plain lists of widgets) still work: the
+first shows on the home under the app's name, the second on the Backup
+page. Search does not find those rows.
 
 `ZtOnboardingScreen` (privacy promise, recovery key, biometrics) runs once
 before the first sign-in; `ztOnboardingSeenProvider` says whether it has.

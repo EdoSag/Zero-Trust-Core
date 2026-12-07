@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 const email = 'edo@example.com';
 const password = 'correct horse battery';
@@ -152,36 +153,27 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    // No account rows, nothing to lock, nothing to delete.
-    for (final gone in [
-      'Not signed in',
-      'Change password',
-      'Sign out',
-      'Auto-lock',
-      'Lock now',
-      'New recovery key',
-    ]) {
+    // No account to open, and nothing to lock.
+    expect(find.text('Not signed in'), findsNothing);
+    expect(find.text(accountCard), findsNothing);
+    await openSettingsGroup(tester, securityGroup);
+    for (final gone in ['Auto-lock', 'Lock now', 'New recovery key']) {
       expect(find.text(gone), findsNothing, reason: gone);
     }
-    await tester.scrollUntilVisible(find.text('Open-source licences'), 300);
-    await tester.drag(find.byType(ListView), const Offset(0, -2000));
-    await tester.pumpAndSettle();
-    expect(find.text('Delete account'), findsNothing);
-    expect(find.text('Danger zone'), findsNothing);
+    await closeSettingsGroup(tester);
 
-    // Appearance and the app's own rows stay, under the sign-in row.
-    await tester.drag(find.byType(ListView), const Offset(0, 5000));
-    await tester.pumpAndSettle();
+    // The sign-in card on top, then the app's own rows, then the shared
+    // groups.
     final signIn = find.text('Sign in or create an account');
     expect(signIn, findsOneWidget);
     expect(find.text('Back up and sync with your Zero-Trust account'),
         findsOneWidget);
     expect(tester.getTopLeft(signIn).dy,
-        lessThan(tester.getTopLeft(find.text('Language')).dy));
+        lessThan(tester.getTopLeft(find.text('App row')).dy));
+    expect(tester.getTopLeft(find.text('App row')).dy,
+        lessThan(tester.getTopLeft(find.text(appearanceGroup)).dy));
     await tester.tap(signIn);
     expect(signIns, 1);
-    await tester.scrollUntilVisible(find.text('App row'), 300);
-    expect(find.text('App row'), findsOneWidget);
   });
 
   testWidgets(
@@ -190,10 +182,10 @@ void main() {
     await tester.pumpWidget(
         app(ZtSettingsPage(onSignedOut: () {}, accountOptional: true)));
     await tester.pumpAndSettle();
-    expect(find.text('Account'), findsNothing);
+    expect(find.text(accountCard), findsNothing);
     expect(find.text('Sign in or create an account'), findsNothing);
-    // Appearance is now the first section.
-    expect(find.text('Appearance'), findsOneWidget);
+    // Appearance stays.
+    await openSettingsGroup(tester, appearanceGroup);
     expect(find.text('Language'), findsOneWidget);
   });
 
@@ -204,8 +196,9 @@ void main() {
         onSignedOut: () {}, accountOptional: true, onSignIn: () {})));
     await tester.pumpAndSettle();
     expect(find.text(email), findsOneWidget);
-    expect(find.text('Change password'), findsOneWidget);
     expect(find.text('Sign in or create an account'), findsNothing);
+    await openSettingsGroup(tester, accountCard);
+    expect(find.text('Change password'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Delete account'), 400);
     expect(find.text('Delete account'), findsOneWidget);
   });
@@ -214,6 +207,7 @@ void main() {
     await account.signUp(email: email, password: password);
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
     await tester.pumpAndSettle();
+    await openSettingsGroup(tester, securityGroup);
     await tester.tap(find.text('Auto-lock'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Immediately'));
@@ -356,6 +350,7 @@ void main() {
     await account.signUp(email: email, password: password);
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
     await settle(tester);
+    await openSettingsGroup(tester, securityGroup);
 
     final tile = find.widgetWithText(SwitchListTile, 'Unlock with biometrics');
     await tester.scrollUntilVisible(tile, 100);
@@ -378,6 +373,7 @@ void main() {
     await account.signUp(email: email, password: password);
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
     await settle(tester);
+    await openSettingsGroup(tester, securityGroup);
     expect(find.text('Unlock with biometrics'), findsNothing);
   });
 
@@ -429,27 +425,44 @@ void main() {
       );
     })));
 
-    for (final header in [
-      'Account',
-      'Security',
-      'Appearance',
-      'About',
-      'Danger zone'
-    ]) {
-      await tester.scrollUntilVisible(find.text(header), 100);
-      expect(find.text(header), findsOneWidget);
-    }
-    await tester.scrollUntilVisible(find.text('Default note color'), -100);
-    await tester.scrollUntilVisible(find.text(email), -100);
+    await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Dark'), 100);
-    await tester.ensureVisible(find.text('Dark'));
+    // The home, top to bottom: search, the account, the app's own rows,
+    // then the shared groups in their fixed order. No "Danger zone".
+    final order = [
+      'Search settings',
+      email,
+      'Default note color',
+      securityGroup,
+      appearanceGroup,
+      aboutGroup,
+    ];
+    for (final (i, text) in order.indexed) {
+      expect(find.text(text), findsOneWidget, reason: text);
+      if (i > 0) {
+        expect(tester.getTopLeft(find.text(text)).dy,
+            greaterThan(tester.getTopLeft(find.text(order[i - 1])).dy),
+            reason: text);
+      }
+    }
+    expect(find.text('Danger zone'), findsNothing);
+    expect(find.text('Delete account'), findsNothing);
+
+    // Theme is one row with a picker, and the home shows the choice.
+    await openSettingsGroup(tester, appearanceGroup);
+    expect(find.text('System default'), findsOneWidget);
+    await tester.tap(find.text('Theme'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(ref.read(themeModeProvider), ThemeMode.dark);
+    expect(find.text('Dark'), findsOneWidget);
+    await closeSettingsGroup(tester);
+    expect(find.text('English · Dark'), findsOneWidget);
 
-    // Delete with the wrong password does nothing.
+    // Delete account is the last row of the Account page. With the wrong
+    // password it does nothing.
+    await openSettingsGroup(tester, accountCard);
     await tester.scrollUntilVisible(find.text('Delete account'), 100);
     await tester.ensureVisible(find.text('Delete account'));
     await tester.pumpAndSettle();
@@ -468,5 +481,203 @@ void main() {
     await settle(tester);
     expect(backend.profiles, isNot(contains(email)));
     expect(signedOut, 1);
+  });
+
+  testWidgets('settings: an app group opens its page and follows the state',
+      (tester) async {
+    await account.signUp(email: email, password: password);
+    var wifiOnly = false;
+    await tester.pumpWidget(app(StatefulBuilder(
+      builder: (context, setState) => ZtSettingsPage(
+        onSignedOut: () {},
+        groups: [
+          ZtSettingsGroup(
+            id: 'downloads',
+            icon: Icons.download_outlined,
+            title: 'Downloads',
+            summary: wifiOnly ? 'Wi-Fi only' : 'Any network',
+            rows: [
+              const ZtSettingsRow.header('Network'),
+              ZtSettingsRow(
+                title: 'Download on Wi-Fi only',
+                keywords: const ['mobile', 'data'],
+                child: SwitchListTile(
+                  title: const Text('Download on Wi-Fi only'),
+                  value: wifiOnly,
+                  onChanged: (v) => setState(() => wifiOnly = v),
+                ),
+              ),
+            ],
+          ),
+          const ZtSettingsGroup(
+            id: 'small',
+            icon: Icons.tune,
+            title: 'General',
+            inline: true,
+            rows: [
+              ZtSettingsRow(
+                title: 'Open links here',
+                child: ListTile(title: Text('Open links here')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    )));
+    await tester.pumpAndSettle();
+
+    // Under the account and above the shared groups; an inline group's
+    // rows sit on the home itself.
+    expect(tester.getTopLeft(find.text('Downloads')).dy,
+        greaterThan(tester.getTopLeft(find.text(email)).dy));
+    expect(tester.getTopLeft(find.text('Downloads')).dy,
+        lessThan(tester.getTopLeft(find.text(securityGroup)).dy));
+    expect(find.text('Open links here'), findsOneWidget);
+    expect(find.text('Any network'), findsOneWidget);
+    expect(find.text('Download on Wi-Fi only'), findsNothing);
+
+    await openSettingsGroup(tester, 'Downloads');
+    expect(find.text('Network'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse);
+    // The switch on the open page follows the app's state.
+    await tester.tap(find.text('Download on Wi-Fi only'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isTrue);
+    await closeSettingsGroup(tester);
+    expect(find.text('Wi-Fi only'), findsOneWidget);
+    expect(find.text('Download on Wi-Fi only'), findsNothing);
+  });
+
+  testWidgets('settings: search finds shared and app rows and opens them',
+      (tester) async {
+    await account.signUp(email: email, password: password);
+    var elsewhere = 0;
+    await tester.pumpWidget(app(ZtSettingsPage(
+      onSignedOut: () {},
+      groups: [
+        ZtSettingsGroup(
+          id: 'downloads',
+          icon: Icons.download_outlined,
+          title: 'Downloads',
+          rows: [
+            const ZtSettingsRow(
+              title: 'Ask before downloading',
+              child: ListTile(title: Text('Ask before downloading')),
+            ),
+            const ZtSettingsRow(
+              title: 'Download on Wi-Fi only',
+              keywords: ['mobile', 'data'],
+              child: ListTile(title: Text('Download on Wi-Fi only')),
+            ),
+            ZtSettingsRow.elsewhere(
+              title: 'Downloaded files',
+              keywords: const ['list'],
+              onOpen: () => elsewhere++,
+            ),
+          ],
+        ),
+      ],
+    )));
+    await tester.pumpAndSettle();
+
+    // Something kept in the app's own menu: on no page, found by search,
+    // and the result goes there.
+    await openSettingsGroup(tester, 'Downloads');
+    expect(find.text('Ask before downloading'), findsOneWidget);
+    expect(find.text('Downloaded files'), findsNothing);
+    await closeSettingsGroup(tester);
+    await tester.tap(find.text('Search settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'downloaded');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloaded files'));
+    await tester.pumpAndSettle();
+    expect(elsewhere, 1);
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+
+    await tester.tap(find.text('Search settings'));
+    await tester.pumpAndSettle();
+    // Nothing listed before a word is typed.
+    expect(find.byType(ListTile), findsNothing);
+
+    // By a search word that is not in the name.
+    await tester.enterText(find.byType(TextField), 'pin');
+    await tester.pumpAndSettle();
+    expect(find.text('Auto-lock'), findsOneWidget);
+    expect(find.text(securityGroup), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No setting matches. Try another word.'), findsOneWidget);
+
+    // An app's row, by a search word; the result names its group.
+    await tester.enterText(find.byType(TextField), 'Mobile DATA');
+    await tester.pumpAndSettle();
+    expect(find.text('Download on Wi-Fi only'), findsOneWidget);
+    expect(find.text('Ask before downloading'), findsNothing);
+    await tester.tap(find.text('Download on Wi-Fi only'));
+    await tester.pumpAndSettle();
+
+    // The group's page is open with the row on it.
+    expect(find.byType(TextField), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Downloads'), findsOneWidget);
+    expect(find.text('Download on Wi-Fi only'), findsOneWidget);
+    expect(find.text('Ask before downloading'), findsOneWidget);
+
+    // Back goes to the settings home.
+    await closeSettingsGroup(tester);
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    expect(find.text('Search settings'), findsOneWidget);
+  });
+
+  test('settings search: every word must match, names first', () {
+    const groups = [
+      ZtSettingsGroup(
+        id: 'a',
+        icon: Icons.tune,
+        title: 'Pages',
+        rows: [
+          ZtSettingsRow.header('Dark things'),
+          ZtSettingsRow(
+              title: 'Text size', keywords: ['dark'], child: SizedBox.shrink()),
+          ZtSettingsRow(title: 'Dark pages', child: SizedBox.shrink()),
+          ZtSettingsRow.plain(Text('Dark note')),
+        ],
+      ),
+    ];
+    List<String> find(String q) => [
+          for (final (g, i) in ztSearchSettings(groups, q)) g.rows[i].title!,
+        ];
+    expect(find('dark'), ['Dark pages', 'Text size']);
+    expect(find('dark size'), ['Text size']);
+    expect(find('pages'), ['Dark pages', 'Text size'],
+        reason: "the group's name counts");
+    expect(find('dark zebra'), isEmpty);
+    expect(find('  '), isEmpty);
+  });
+
+  test('ZtSettingsRow.tile reads the search words from the tile', () {
+    final row = ZtSettingsRow.tile(
+      SwitchListTile(
+        title: const Text('Block trackers'),
+        subtitle: const Text('Stops known trackers'),
+        value: true,
+        onChanged: (_) {},
+      ),
+      keywords: const ['ads'],
+    );
+    expect(row.title, 'Block trackers');
+    expect(row.subtitle, 'Stops known trackers');
+    expect(row.keywords, ['ads']);
+    expect(row.searchable, isTrue);
+    expect(
+        ZtSettingsRow.tile(const ListTile(title: Text('Text size'))).subtitle,
+        isNull);
+    expect(() => ZtSettingsRow.tile(const Text('not a tile')),
+        throwsArgumentError);
+    expect(() => ZtSettingsRow.tile(const ListTile(title: Icon(Icons.abc))),
+        throwsArgumentError);
   });
 }
