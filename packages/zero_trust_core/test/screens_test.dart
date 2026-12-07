@@ -607,7 +607,11 @@ void main() {
           title: 'General',
           inline: true,
           rows: [
-            for (final name in ['One', 'Two', 'Three', 'Four', 'Last row'])
+            // Far below the screen, past what a lazy list would build.
+            for (final name in [
+              for (var i = 1; i <= 14; i++) 'Row $i',
+              'Last row'
+            ])
               ZtSettingsRow(
                 title: name,
                 child: ListTile(title: Text(name), subtitle: const Text('-')),
@@ -619,6 +623,7 @@ void main() {
     await tester.pumpAndSettle();
     // Below the bottom edge of this small screen.
     expect(find.text('Last row').hitTestable(), findsNothing);
+    expect(tester.getTopLeft(find.text('Last row')).dy, greaterThan(1000));
 
     await tester.tap(find.text('Search settings'));
     await tester.pumpAndSettle();

@@ -239,18 +239,29 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
     final picked = await Navigator.of(context).push<(String, int)>(
         MaterialPageRoute(builder: (_) => _SearchPage(groups: groups)));
     if (picked == null || !mounted) return;
-    final group = _groups.where((g) => g.id == picked.$1).firstOrNull;
+    final id = picked.$1;
+    final group = _groups.where((g) => g.id == id).firstOrNull;
     if (group == null) return;
+    // The groups may have changed while the search was open (a row that
+    // depends on the device can arrive late): find the picked row again
+    // by its name, not by where it was.
+    final title = groups
+        .where((g) => g.id == id)
+        .firstOrNull
+        ?.rows
+        .elementAtOrNull(picked.$2)
+        ?.title;
+    final at = group.rows.indexWhere((r) => r.searchable && r.title == title);
+    if (at < 0) return group.inline ? null : _open(id);
+    final row = group.rows[at];
     // Something kept outside settings: go there.
-    final row = picked.$2 < group.rows.length ? group.rows[picked.$2] : null;
-    if (row != null && row.isElsewhere) return row.onOpen!();
+    if (row.isElsewhere) return row.onOpen!();
     if (group.inline) {
       // Its rows are on the home itself: bring the row into view there.
-      setState(
-          () => _highlight = (picked.$1, picked.$2, (_highlight?.$3 ?? 0) + 1));
+      setState(() => _highlight = (id, at, (_highlight?.$3 ?? 0) + 1));
       return;
     }
-    _open(picked.$1, row: picked.$2);
+    _open(id, row: at);
   }
 
   @override
@@ -384,7 +395,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
       return Scaffold(
         appBar: AppBar(title: Text(l.settings)),
         body: ZtTwoPane(
-          list: ListView(children: home),
+          list: _HomeList(readable: false, children: home),
           detail: selected == null
               ? const SizedBox.shrink()
               : body(selected, showTitle: true),
@@ -410,7 +421,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
           children: [
             Offstage(
               offstage: selected != null,
-              child: ZtReadableListView(children: home),
+              child: _HomeList(readable: true, children: home),
             ),
             if (selected != null)
               _SlideIn(
@@ -1911,6 +1922,29 @@ class _GroupBodyState extends State<_GroupBody> {
       ),
     );
   }
+}
+
+/// The settings home. Short, so every row is built, on screen or not: a
+/// search result further down can then be scrolled into view.
+class _HomeList extends StatelessWidget {
+  const _HomeList({required this.readable, required this.children});
+
+  /// Keeps the rows in a readable column on a wide window.
+  final bool readable;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: readable
+              ? ZtLayout.readablePadding(constraints, base: EdgeInsets.zero)
+              : EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      );
 }
 
 /// The row a search result pointed at: scrolled into view and flashed
