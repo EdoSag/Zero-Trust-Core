@@ -553,28 +553,49 @@ void main() {
   testWidgets('settings: search finds shared and app rows and opens them',
       (tester) async {
     await account.signUp(email: email, password: password);
+    var elsewhere = 0;
     await tester.pumpWidget(app(ZtSettingsPage(
       onSignedOut: () {},
-      groups: const [
+      groups: [
         ZtSettingsGroup(
           id: 'downloads',
           icon: Icons.download_outlined,
           title: 'Downloads',
           rows: [
-            ZtSettingsRow(
+            const ZtSettingsRow(
               title: 'Ask before downloading',
               child: ListTile(title: Text('Ask before downloading')),
             ),
-            ZtSettingsRow(
+            const ZtSettingsRow(
               title: 'Download on Wi-Fi only',
               keywords: ['mobile', 'data'],
               child: ListTile(title: Text('Download on Wi-Fi only')),
+            ),
+            ZtSettingsRow.elsewhere(
+              title: 'Downloaded files',
+              keywords: const ['list'],
+              onOpen: () => elsewhere++,
             ),
           ],
         ),
       ],
     )));
     await tester.pumpAndSettle();
+
+    // Something kept in the app's own menu: on no page, found by search,
+    // and the result goes there.
+    await openSettingsGroup(tester, 'Downloads');
+    expect(find.text('Ask before downloading'), findsOneWidget);
+    expect(find.text('Downloaded files'), findsNothing);
+    await closeSettingsGroup(tester);
+    await tester.tap(find.text('Search settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'downloaded');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloaded files'));
+    await tester.pumpAndSettle();
+    expect(elsewhere, 1);
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
 
     await tester.tap(find.text('Search settings'));
     await tester.pumpAndSettle();

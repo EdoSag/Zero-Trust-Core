@@ -106,6 +106,9 @@ ZtSettingsPage(
         ZtSettingsRow.tile(ListTile(title: Text(l.saveDownloadsTo), ...)),
         ZtSettingsRow.header(l.advanced),     // splits a long page
         ZtSettingsRow.plain(...),             // shown, not searched
+        // Kept in the app's own menu, but people look for it here:
+        // on no page, found by search, and the result opens it.
+        ZtSettingsRow.elsewhere(title: l.downloadedFiles, onOpen: ...),
       ],
     ),
   ],

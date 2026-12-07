@@ -224,8 +224,12 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
         MaterialPageRoute(builder: (_) => _SearchPage(groups: groups)));
     if (picked == null || !mounted) return;
     final group = _groups.where((g) => g.id == picked.$1).firstOrNull;
+    if (group == null) return;
+    // Something kept outside settings: go there.
+    final row = picked.$2 < group.rows.length ? group.rows[picked.$2] : null;
+    if (row != null && row.isElsewhere) return row.onOpen!();
     // Rows shown on the home itself are already in view.
-    if (group == null || group.inline) return;
+    if (group.inline) return;
     _open(picked.$1, row: picked.$2);
   }
 
@@ -332,7 +336,8 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
       if (appGroups.isNotEmpty || widget.appSection.isNotEmpty) ...[
         _Header(config.displayName),
         for (final g in inline)
-          for (final r in g.rows) r.isHeader ? _Header(r.title!) : r.child!,
+          for (final r in g.rows)
+            if (r.isHeader) _Header(r.title!) else if (!r.isElsewhere) r.child!,
         ...widget.appSection,
         for (final g in paged) tile(g),
       ],
@@ -1888,7 +1893,9 @@ class _GroupBodyState extends State<_GroupBody>
           children: [
             if (widget.showTitle) _Header(widget.group.title),
             for (final (i, r) in rows.indexed)
-              if (r.isHeader)
+              if (r.isElsewhere)
+                const SizedBox.shrink()
+              else if (r.isHeader)
                 _Header(r.title!)
               else if (i == widget.highlightRow)
                 AnimatedBuilder(

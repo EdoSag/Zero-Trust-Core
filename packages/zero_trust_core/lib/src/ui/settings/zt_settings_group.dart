@@ -12,7 +12,20 @@ class ZtSettingsRow {
     required this.child,
     this.subtitle,
     this.keywords = const [],
-  }) : searchable = true;
+  })  : searchable = true,
+        onOpen = null;
+
+  /// Something that lives outside settings (a list the person manages,
+  /// such as blocked numbers, in the app's own menu) but that people look
+  /// for here. It shows on no page; the search box lists it and [onOpen]
+  /// takes the person there.
+  const ZtSettingsRow.elsewhere({
+    required String this.title,
+    required VoidCallback this.onOpen,
+    this.subtitle,
+    this.keywords = const [],
+  })  : child = null,
+        searchable = true;
 
   /// A setting shown as a [ListTile], [SwitchListTile] or
   /// [CheckboxListTile] whose title is a plain [Text]: the search title
@@ -42,7 +55,8 @@ class ZtSettingsRow {
       : child = null,
         subtitle = null,
         keywords = const [],
-        searchable = false;
+        searchable = false,
+        onOpen = null;
 
   /// A widget shown on the page that search should not list: an
   /// explanation, a status line, or a row that hides itself.
@@ -50,7 +64,8 @@ class ZtSettingsRow {
       : title = null,
         subtitle = null,
         keywords = const [],
-        searchable = false;
+        searchable = false,
+        onOpen = null;
 
   final String? title;
   final String? subtitle;
@@ -58,7 +73,13 @@ class ZtSettingsRow {
   final Widget? child;
   final bool searchable;
 
-  bool get isHeader => child == null;
+  /// Set only by [ZtSettingsRow.elsewhere].
+  final VoidCallback? onOpen;
+
+  bool get isHeader => child == null && onOpen == null;
+
+  /// Found by search only; not drawn on the group's page.
+  bool get isElsewhere => onOpen != null;
 }
 
 /// A named group of settings. On the settings home it is one row (icon,
