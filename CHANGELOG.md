@@ -39,6 +39,11 @@ Upgrade notes list what an app must change.
   its place, live trip links, booking pages and open polls. Only the
   caller's own rows; no other person's id or address. No app change is
   needed.
+- Settings search lists only what the device can show: "Unlock with
+  biometrics", "Use wallpaper colours" and "Allow screenshots" are left
+  out where the phone cannot offer them. A result that sits on the
+  settings home itself (an `inline` group) is scrolled into view and
+  flashed, as a result on a group page already was.
 
 ## 1.3.0
 
