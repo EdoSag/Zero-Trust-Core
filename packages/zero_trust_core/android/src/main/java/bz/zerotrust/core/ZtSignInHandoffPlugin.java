@@ -51,6 +51,8 @@ public final class ZtSignInHandoffPlugin
     /** Screenshot protection: the plugin's second, unrelated job (one
      * plugin class per package). */
     private ZtScreenGuard screenGuard;
+    /** How this app is protected, for ZT Privacy: the third job. */
+    private ZtStatus status;
     /** Messages Dart hasn't taken yet (it may not be running yet). */
     private final List<Map<String, Object>> waiting = new ArrayList<>();
 
@@ -60,6 +62,7 @@ public final class ZtSignInHandoffPlugin
         channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL);
         channel.setMethodCallHandler(this);
         screenGuard = new ZtScreenGuard(context, binding.getBinaryMessenger());
+        status = new ZtStatus(context, binding.getBinaryMessenger());
     }
 
     @Override
@@ -68,6 +71,8 @@ public final class ZtSignInHandoffPlugin
         channel = null;
         if (screenGuard != null) screenGuard.dispose();
         screenGuard = null;
+        if (status != null) status.dispose();
+        status = null;
     }
 
     @Override

@@ -27,4 +27,13 @@
         <package android:name="dev.sagron.zerotrustmail" />
         <package android:name="dev.sagron.zerotrustwallet" />
     </queries>
+    <application>
+        <!-- Tells ZT Privacy how this app is protected on this phone (how
+             soon it locks, fingerprint unlock, screenshots). It answers
+             only apps signed with the same key: see ZtStatusProvider. -->
+        <provider
+            android:name="bz.zerotrust.core.ZtStatusProvider"
+            android:authorities="${applicationId}.ztstatus"
+            android:exported="true" />
+    </application>
 </manifest>

@@ -32,6 +32,7 @@ import '../auth/zt_password_strength.dart';
 import '../../platform/zt_capabilities.dart';
 import '../../platform/zt_platform.dart';
 import '../../platform/zt_screen_guard.dart';
+import '../../platform/zt_app_status.dart';
 import '../../sync/zt_local_store.dart';
 import '../auth/zt_recovery_key_screen.dart';
 import '../../account/local_vault_providers.dart';
@@ -1567,6 +1568,7 @@ class _BiometricTileState extends ConsumerState<_BiometricTile> {
     final account = ref.read(accountServiceProvider);
     if (!on) {
       await account.disableBiometrics();
+      await ref.read(ztStatusPublisherProvider).publish();
       if (mounted) setState(() => _enabled = false);
       return;
     }
@@ -1582,6 +1584,7 @@ class _BiometricTileState extends ConsumerState<_BiometricTile> {
     setState(() => _busy = true);
     try {
       await account.enableBiometrics(password);
+      await ref.read(ztStatusPublisherProvider).publish();
       if (mounted) setState(() => _enabled = true);
     } catch (e) {
       if (mounted) {
