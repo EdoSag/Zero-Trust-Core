@@ -636,4 +636,27 @@ void main() {
     expect(find('dark zebra'), isEmpty);
     expect(find('  '), isEmpty);
   });
+
+  test('ZtSettingsRow.tile reads the search words from the tile', () {
+    final row = ZtSettingsRow.tile(
+      SwitchListTile(
+        title: const Text('Block trackers'),
+        subtitle: const Text('Stops known trackers'),
+        value: true,
+        onChanged: (_) {},
+      ),
+      keywords: const ['ads'],
+    );
+    expect(row.title, 'Block trackers');
+    expect(row.subtitle, 'Stops known trackers');
+    expect(row.keywords, ['ads']);
+    expect(row.searchable, isTrue);
+    expect(
+        ZtSettingsRow.tile(const ListTile(title: Text('Text size'))).subtitle,
+        isNull);
+    expect(() => ZtSettingsRow.tile(const Text('not a tile')),
+        throwsArgumentError);
+    expect(() => ZtSettingsRow.tile(const ListTile(title: Icon(Icons.abc))),
+        throwsArgumentError);
+  });
 }

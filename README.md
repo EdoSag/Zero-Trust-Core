@@ -102,6 +102,8 @@ ZtSettingsPage(
           keywords: l.kwDownloads.split(' '), // extra words, translated
           child: SwitchListTile(...),
         ),
+        // A list tile with a Text title: title and subtitle are read from it.
+        ZtSettingsRow.tile(ListTile(title: Text(l.saveDownloadsTo), ...)),
         ZtSettingsRow.header(l.advanced),     // splits a long page
         ZtSettingsRow.plain(...),             // shown, not searched
       ],

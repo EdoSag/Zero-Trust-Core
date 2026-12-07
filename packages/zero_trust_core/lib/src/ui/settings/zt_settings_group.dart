@@ -14,6 +14,29 @@ class ZtSettingsRow {
     this.keywords = const [],
   }) : searchable = true;
 
+  /// A setting shown as a [ListTile], [SwitchListTile] or
+  /// [CheckboxListTile] whose title is a plain [Text]: the search title
+  /// and subtitle are read from the tile, so they are written once.
+  factory ZtSettingsRow.tile(Widget tile, {List<String> keywords = const []}) {
+    final (title, subtitle) = switch (tile) {
+      ListTile t => (t.title, t.subtitle),
+      SwitchListTile t => (t.title, t.subtitle),
+      CheckboxListTile t => (t.title, t.subtitle),
+      _ => (null, null),
+    };
+    final name = title is Text ? title.data : null;
+    if (name == null) {
+      throw ArgumentError.value(tile, 'tile',
+          'ZtSettingsRow.tile needs a list tile whose title is a Text');
+    }
+    return ZtSettingsRow(
+      title: name,
+      subtitle: subtitle is Text ? subtitle.data : null,
+      keywords: keywords,
+      child: tile,
+    );
+  }
+
   /// A header that splits a long page ("Advanced"). Not found by search.
   const ZtSettingsRow.header(String this.title)
       : child = null,
