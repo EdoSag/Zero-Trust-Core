@@ -74,6 +74,14 @@ class VaultController extends Notifier<VaultState> {
   DateTime? _hiddenAt;
   int _systemUi = 0;
 
+  /// Whether the vault last opened was a no-account one. Kept when the
+  /// vault locks: the data and the mode stay, only the key is dropped.
+  /// Null until this run has opened the vault once.
+  bool? _localMode;
+
+  /// See [_localMode]. Used for the status other ZT apps read.
+  bool? get localMode => _localMode;
+
   /// The longest a [whileShowingSystemUi] action keeps the vault open while
   /// the app is in the background. Past this the usual auto-lock applies on
   /// return, so a file picker left open on a desk doesn't keep it unlocked.
@@ -99,8 +107,14 @@ class VaultController extends Notifier<VaultState> {
 
   ZtAppConfig get _config => ref.read(ztAppConfigProvider);
 
-  /// Tells ZT Privacy how this app is protected now (Android only).
-  void _publish() => unawaited(ref.read(ztStatusPublisherProvider).publish());
+  /// Tells ZT Privacy how this app is protected now (Android only). Not
+  /// before this run has opened the vault: until then the mode isn't
+  /// known, and the status published last time still holds.
+  void _publish() {
+    if (_localMode == null) return;
+    unawaited(ref.read(ztStatusPublisherProvider).publish());
+  }
+
   Duration? get _autoLock => ref.read(ztAutoLockProvider);
 
   void _hidden() {
@@ -143,6 +157,7 @@ class VaultController extends Notifier<VaultState> {
     }
     dek.fillRange(0, dek.length, 0);
     _zero();
+    _localMode = local;
     state = VaultUnlocked(
         appKey: appKey,
         legacyKey: legacyKey,

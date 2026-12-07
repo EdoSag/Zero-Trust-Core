@@ -202,8 +202,8 @@ final ztAppStatusChannelProvider =
 /// is left at its safest-sounding default only where the app itself would
 /// behave that way.
 Future<ZtAppStatus> ztCurrentStatus(Ref ref, {DateTime? now}) async {
-  final vault = ref.read(vaultControllerProvider);
-  final local = vault is VaultUnlocked && vault.local;
+  // The mode the vault last opened in, also while it is locked again.
+  final local = ref.read(vaultControllerProvider.notifier).localMode ?? false;
   var biometric = false;
   if (!local) {
     try {

@@ -102,5 +102,22 @@ void main() {
     vault.lock();
     await pumpEventQueue();
     expect(channel.published, hasLength(3));
+    // Locked, the app is still one without an account.
+    expect(channel.published.last.local, isTrue);
+  });
+
+  test('nothing is told before the vault has opened in this run', () async {
+    final channel = _FakeChannel();
+    final c = ProviderContainer(overrides: [
+      ztAppConfigProvider.overrideWithValue(_notes),
+      ztPreferencesStoreProvider.overrideWithValue(InMemoryPreferencesStore()),
+      ztAppStatusChannelProvider.overrideWithValue(channel),
+    ]);
+    addTearDown(c.dispose);
+    c.read(vaultControllerProvider.notifier);
+
+    await c.read(ztAutoLockProvider.notifier).set(null);
+    await pumpEventQueue();
+    expect(channel.published, isEmpty);
   });
 }
