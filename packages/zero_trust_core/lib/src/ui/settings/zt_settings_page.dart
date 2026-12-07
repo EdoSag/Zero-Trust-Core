@@ -201,6 +201,22 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
   /// The groups as last built, for the search page.
   List<ZtSettingsGroup> _groups = const [];
 
+  /// Whether this device can show these two rows at all. Each hides itself
+  /// where it cannot; search must not list a row that no page shows.
+  bool _wallpaperColours = false;
+  bool _biometrics = false;
+
+  @override
+  void initState() {
+    super.initState();
+    DynamicColorPlugin.getCorePalette().then((p) {
+      if (mounted && p != null) setState(() => _wallpaperColours = true);
+    }, onError: (Object _) {});
+    ref.read(accountServiceProvider).biometricsAvailable().then((can) {
+      if (mounted && can) setState(() => _biometrics = true);
+    }, onError: (Object _) {});
+  }
+
   VoidCallback get onSignedOut => widget.onSignedOut;
   VoidCallback? get onSignIn => widget.onSignIn;
   void Function(Uri url)? get onOpenUrl => widget.onOpenUrl;
@@ -223,14 +239,29 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
     final picked = await Navigator.of(context).push<(String, int)>(
         MaterialPageRoute(builder: (_) => _SearchPage(groups: groups)));
     if (picked == null || !mounted) return;
-    final group = _groups.where((g) => g.id == picked.$1).firstOrNull;
+    final id = picked.$1;
+    final group = _groups.where((g) => g.id == id).firstOrNull;
     if (group == null) return;
+    // The groups may have changed while the search was open (a row that
+    // depends on the device can arrive late): find the picked row again
+    // by its name, not by where it was.
+    final title = groups
+        .where((g) => g.id == id)
+        .firstOrNull
+        ?.rows
+        .elementAtOrNull(picked.$2)
+        ?.title;
+    final at = group.rows.indexWhere((r) => r.searchable && r.title == title);
+    if (at < 0) return group.inline ? null : _open(id);
+    final row = group.rows[at];
     // Something kept outside settings: go there.
-    final row = picked.$2 < group.rows.length ? group.rows[picked.$2] : null;
-    if (row != null && row.isElsewhere) return row.onOpen!();
-    // Rows shown on the home itself are already in view.
-    if (group.inline) return;
-    _open(picked.$1, row: picked.$2);
+    if (row.isElsewhere) return row.onOpen!();
+    if (group.inline) {
+      // Its rows are on the home itself: bring the row into view there.
+      setState(() => _highlight = (id, at, (_highlight?.$3 ?? 0) + 1));
+      return;
+    }
+    _open(id, row: at);
   }
 
   @override
@@ -336,8 +367,15 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
       if (appGroups.isNotEmpty || widget.appSection.isNotEmpty) ...[
         _Header(config.displayName),
         for (final g in inline)
-          for (final r in g.rows)
-            if (r.isHeader) _Header(r.title!) else if (!r.isElsewhere) r.child!,
+          for (final (i, r) in g.rows.indexed)
+            if (r.isHeader)
+              _Header(r.title!)
+            else if (r.isElsewhere)
+              const SizedBox.shrink()
+            else if (_highlight?.$1 == g.id && _highlight?.$2 == i)
+              _FlashRow(key: ValueKey(_highlight!.$3), child: r.child!)
+            else
+              r.child!,
         ...widget.appSection,
         for (final g in paged) tile(g),
       ],
@@ -357,7 +395,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
       return Scaffold(
         appBar: AppBar(title: Text(l.settings)),
         body: ZtTwoPane(
-          list: ListView(children: home),
+          list: _HomeList(readable: false, children: home),
           detail: selected == null
               ? const SizedBox.shrink()
               : body(selected, showTitle: true),
@@ -383,7 +421,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
           children: [
             Offstage(
               offstage: selected != null,
-              child: ZtReadableListView(children: home),
+              child: _HomeList(readable: true, children: home),
             ),
             if (selected != null)
               _SlideIn(
@@ -593,7 +631,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
         id: ZtSettingsPage.securityGroup,
         icon: Icons.shield_outlined,
         title: l.securityAndPrivacy,
-        rows: [screenshots, if (crash) crashRow],
+        rows: [if (ZtScreenGuard.supported) screenshots, if (crash) crashRow],
       );
     }
     final autoLockText = local || !stayUnlocked
@@ -624,7 +662,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
           ? [
               autoLockRow,
               const ZtSettingsRow.plain(ZtLocalLockTiles()),
-              screenshots,
+              if (ZtScreenGuard.supported) screenshots,
               lockNow,
               ZtSettingsRow(
                 title: l.howYourDataIsProtected,
@@ -666,13 +704,14 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
                         : _turnOffStayUnlocked(ref),
                   ),
                 ),
-              ZtSettingsRow(
-                title: l.unlockWithBiometrics,
-                subtitle: l.fingerprintOrFaceOnThisDevice,
-                keywords: _words(l.kwBiometrics),
-                child: const _BiometricTile(),
-              ),
-              screenshots,
+              if (_biometrics)
+                ZtSettingsRow(
+                  title: l.unlockWithBiometrics,
+                  subtitle: l.fingerprintOrFaceOnThisDevice,
+                  keywords: _words(l.kwBiometrics),
+                  child: const _BiometricTile(),
+                ),
+              if (ZtScreenGuard.supported) screenshots,
               lockNow,
               ZtSettingsRow(
                 title: l.newRecoveryKey,
@@ -734,12 +773,13 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
             onTap: () => _pickTheme(context, themeMode),
           ),
         ),
-        ZtSettingsRow(
-          title: l.useWallpaperColours,
-          subtitle: l.matchYourPhonesThemeInsteadOf,
-          keywords: _words(l.kwTheme),
-          child: const _DynamicColorTile(),
-        ),
+        if (_wallpaperColours)
+          ZtSettingsRow(
+            title: l.useWallpaperColours,
+            subtitle: l.matchYourPhonesThemeInsteadOf,
+            keywords: _words(l.kwTheme),
+            child: const _DynamicColorTile(),
+          ),
       ],
     );
   }
@@ -1856,34 +1896,10 @@ class _GroupBody extends StatefulWidget {
   State<_GroupBody> createState() => _GroupBodyState();
 }
 
-class _GroupBodyState extends State<_GroupBody>
-    with SingleTickerProviderStateMixin {
-  final _target = GlobalKey();
-  late final AnimationController _flash = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1600));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.highlightRow == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final row = _target.currentContext;
-      if (row == null || !mounted) return;
-      Scrollable.ensureVisible(row, alignment: 0.3);
-      _flash.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _flash.dispose();
-    super.dispose();
-  }
-
+class _GroupBodyState extends State<_GroupBody> {
   @override
   Widget build(BuildContext context) {
     final rows = widget.group.rows;
-    final tint = Theme.of(context).colorScheme.primaryContainer;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         padding: ZtLayout.readablePadding(constraints,
@@ -1898,23 +1914,84 @@ class _GroupBodyState extends State<_GroupBody>
               else if (r.isHeader)
                 _Header(r.title!)
               else if (i == widget.highlightRow)
-                AnimatedBuilder(
-                  key: _target,
-                  animation: _flash,
-                  builder: (context, child) => Material(
-                    color: tint.withValues(
-                        alpha: _flash.isAnimating || _flash.isCompleted
-                            ? 1 - Curves.easeIn.transform(_flash.value)
-                            : 1),
-                    child: child,
-                  ),
-                  child: r.child,
-                )
+                _FlashRow(child: r.child!)
               else
                 r.child!,
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The settings home. Short, so every row is built, on screen or not: a
+/// search result further down can then be scrolled into view.
+class _HomeList extends StatelessWidget {
+  const _HomeList({required this.readable, required this.children});
+
+  /// Keeps the rows in a readable column on a wide window.
+  final bool readable;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: readable
+              ? ZtLayout.readablePadding(constraints, base: EdgeInsets.zero)
+              : EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      );
+}
+
+/// The row a search result pointed at: scrolled into view and flashed
+/// once.
+class _FlashRow extends StatefulWidget {
+  const _FlashRow({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FlashRow> createState() => _FlashRowState();
+}
+
+class _FlashRowState extends State<_FlashRow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _flash = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(context, alignment: 0.3);
+      _flash.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = Theme.of(context).colorScheme.primaryContainer;
+    return AnimatedBuilder(
+      animation: _flash,
+      builder: (context, child) => Material(
+        color: tint.withValues(
+            alpha: _flash.isAnimating || _flash.isCompleted
+                ? 1 - Curves.easeIn.transform(_flash.value)
+                : 1),
+        child: child,
+      ),
+      child: widget.child,
     );
   }
 }

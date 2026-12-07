@@ -550,6 +550,97 @@ void main() {
     expect(find.text('Download on Wi-Fi only'), findsNothing);
   });
 
+  testWidgets('settings: search lists only what this device can show',
+      (tester) async {
+    // No fingerprint reader, no wallpaper colours: neither row is on a
+    // page, so neither is a search result.
+    account = AccountService(backend,
+        params: fast, biometrics: InMemoryBiometricKeyStore(available: false));
+    await account.signUp(email: email, password: password);
+    await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
+    await settle(tester);
+    await tester.tap(find.text('Search settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'fingerprint');
+    await tester.pumpAndSettle();
+    expect(find.text('Unlock with biometrics'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'wallpaper');
+    await tester.pumpAndSettle();
+    expect(find.text('Use wallpaper colours'), findsNothing);
+    expect(find.text('No setting matches. Try another word.'), findsOneWidget);
+    // Still there: the theme, by the same search words.
+    await tester.enterText(find.byType(TextField), 'dark');
+    await tester.pumpAndSettle();
+    expect(find.text('Theme'), findsOneWidget);
+  });
+
+  testWidgets('settings: search lists the fingerprint row where there is one',
+      (tester) async {
+    account = AccountService(backend,
+        params: fast, biometrics: InMemoryBiometricKeyStore());
+    await account.signUp(email: email, password: password);
+    await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
+    await settle(tester);
+    await tester.tap(find.text('Search settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'fingerprint');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unlock with biometrics'));
+    await settle(tester);
+    expect(find.widgetWithText(AppBar, securityGroup), findsOneWidget);
+    expect(find.widgetWithText(SwitchListTile, 'Unlock with biometrics'),
+        findsOneWidget);
+  });
+
+  testWidgets('settings: a result on the home itself is scrolled into view',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 420);
+    addTearDown(tester.view.reset);
+    await account.signUp(email: email, password: password);
+    await tester.pumpWidget(app(ZtSettingsPage(
+      onSignedOut: () {},
+      groups: [
+        ZtSettingsGroup(
+          id: 'small',
+          icon: Icons.tune,
+          title: 'General',
+          inline: true,
+          rows: [
+            // Far below the screen, past what a lazy list would build.
+            for (final name in [
+              for (var i = 1; i <= 14; i++) 'Row $i',
+              'Last row'
+            ])
+              ZtSettingsRow(
+                title: name,
+                child: ListTile(title: Text(name), subtitle: const Text('-')),
+              ),
+          ],
+        ),
+      ],
+    )));
+    await tester.pumpAndSettle();
+    // Below the bottom edge of this small screen.
+    expect(find.text('Last row').hitTestable(), findsNothing);
+    expect(tester.getTopLeft(find.text('Last row')).dy, greaterThan(1000));
+
+    await tester.tap(find.text('Search settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'last');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last row'));
+    await tester.pumpAndSettle();
+
+    // Back on the settings home, with the row inside the screen.
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    final row = tester.getRect(find.widgetWithText(ListTile, 'Last row'));
+    expect(row.top, greaterThanOrEqualTo(56));
+    expect(row.bottom, lessThanOrEqualTo(420));
+    expect(row.left, 0);
+    expect(row.right, 320);
+  });
+
   testWidgets('settings: search finds shared and app rows and opens them',
       (tester) async {
     await account.signUp(email: email, password: password);
