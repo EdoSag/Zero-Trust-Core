@@ -37,6 +37,7 @@ export 'src/export/zt_data_export.dart';
 export 'src/export/zt_export_data_tile.dart';
 export 'src/handoff/zt_sign_in_handoff.dart';
 export 'src/l10n/zt_l10n.dart';
+export 'src/platform/zt_app_status.dart';
 export 'src/platform/zt_capabilities.dart';
 export 'src/platform/zt_database.dart' show LocalStoreInUse;
 export 'src/platform/zt_platform.dart' show ztWipeBrowserStorage;

@@ -6,6 +6,24 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Each app names itself on the account's sign-ins, and tells ZT Privacy
+  how it is protected.** With nothing to change in the app:
+  - Its account server requests carry `ZT <App>/<version> (<system>)` as
+    their User-Agent (`ztSignInName`), so the ZT account page in ZT
+    Privacy names the app in the list of sign-ins. An app that already set
+    a `ZT ...` User-Agent keeps its own. Nothing about the phone is sent.
+  - On Android it keeps a small status (how soon it locks, "stay unlocked",
+    fingerprint unlock, no-account mode, version; `ZtAppStatus`) and
+    answers it, with whether screenshots are allowed, through a content
+    provider (`<applicationId>.ztstatus`) to apps signed with the same key
+    only; any other app gets nothing. It is updated when the app unlocks,
+    locks, or a lock setting changes. `ZtAppStatusChannel.read(package)`
+    reads another app's (ZT Privacy). An app that is not updated, or a test
+    build signed with another key, answers "no hook" or "other key".
+  **Upgrade notes:** none. The merged manifest gains one exported
+  `<provider>`; an app's own manifest checks that list providers must
+  allow `bz.zerotrust.core.ZtStatusProvider`.
+
 - **Settings are grouped, with search** (`ZtSettingsPage`). The one long
   list became a short home: a search box, the account card, the app's own
   groups, then the shared groups (Security and privacy, Appearance and

@@ -11,6 +11,7 @@ import '../account/local_vault.dart';
 import '../config/zt_app_config.dart';
 import '../config/zt_preferences.dart';
 import '../core_providers.dart';
+import '../platform/zt_app_status.dart';
 
 sealed class VaultState {
   const VaultState();
@@ -86,11 +87,20 @@ class VaultController extends Notifier<VaultState> {
       lifecycle.dispose();
     });
     // A new choice in settings applies from now.
-    ref.listen(ztAutoLockProvider, (_, __) => touch());
+    ref.listen(ztAutoLockProvider, (_, __) {
+      touch();
+      _publish();
+    });
+    ref.listen(ztStayUnlockedProvider, (_, __) => _publish());
+    // Names this app on the account's list of sign-ins (ZT Privacy).
+    unawaited(ztNameSignIns(_config));
     return const VaultLocked();
   }
 
   ZtAppConfig get _config => ref.read(ztAppConfigProvider);
+
+  /// Tells ZT Privacy how this app is protected now (Android only).
+  void _publish() => unawaited(ref.read(ztStatusPublisherProvider).publish());
   Duration? get _autoLock => ref.read(ztAutoLockProvider);
 
   void _hidden() {
@@ -140,6 +150,7 @@ class VaultController extends Notifier<VaultState> {
         suiteKey: suiteKey,
         local: local);
     touch();
+    _publish();
   }
 
   /// [unlock] with what a sign-in, unlock or `LocalVault` call returned,
@@ -209,6 +220,7 @@ class VaultController extends Notifier<VaultState> {
     if (!wasLocal && ref.read(ztStayUnlockedProvider)) {
       unawaited(ref.read(accountServiceProvider).forgetSession());
     }
+    _publish();
   }
 
   /// Takes ownership of [dek] and zeroes it.
