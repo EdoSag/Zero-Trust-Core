@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 const email = 'edo@example.com';
 const password = 'correct horse battery';
@@ -168,6 +169,7 @@ void main() {
         onOpenUrl: opened.add,
       )));
       await settle(tester);
+      await openSettingsGroup(tester, aboutGroup);
 
       for (final label in [
         'Help and feedback',
@@ -194,6 +196,7 @@ void main() {
         onOpenUrl: opened.add,
       )));
       await settle(tester);
+      await openSettingsGroup(tester, aboutGroup);
 
       for (final label in [
         'Help and feedback',
@@ -217,6 +220,7 @@ void main() {
       await account.signUp(email: email, password: password);
       await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
       await settle(tester);
+      await openSettingsGroup(tester, aboutGroup);
       expect(find.text('Terms of use'), findsNothing);
       expect(find.text('Help and feedback'), findsNothing);
       await tester.scrollUntilVisible(find.text('Open-source licences'), 100);
@@ -250,6 +254,7 @@ void main() {
       ],
     ));
     await settle(tester);
+    await openSettingsGroup(tester, backupGroup);
     await tester.scrollUntilVisible(find.text('Export my data'), 100);
     await tester.tap(find.text('Export my data'));
     await tester.pumpAndSettle();

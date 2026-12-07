@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+
+/// One setting on a group's page: the widget that shows it, and the words
+/// that find it from the search box on the settings home.
+class ZtSettingsRow {
+  /// A setting. [title] is what the search result shows and matches; it is
+  /// usually the same text as the row's own title. [keywords] are extra
+  /// words people may type for it ("dark" for Theme, "PIN" for Auto-lock),
+  /// in the app's current language.
+  const ZtSettingsRow({
+    required String this.title,
+    required this.child,
+    this.subtitle,
+    this.keywords = const [],
+  }) : searchable = true;
+
+  /// A header that splits a long page ("Advanced"). Not found by search.
+  const ZtSettingsRow.header(String this.title)
+      : child = null,
+        subtitle = null,
+        keywords = const [],
+        searchable = false;
+
+  /// A widget shown on the page that search should not list: an
+  /// explanation, a status line, or a row that hides itself.
+  const ZtSettingsRow.plain(Widget this.child)
+      : title = null,
+        subtitle = null,
+        keywords = const [],
+        searchable = false;
+
+  final String? title;
+  final String? subtitle;
+  final List<String> keywords;
+  final Widget? child;
+  final bool searchable;
+
+  bool get isHeader => child == null;
+}
+
+/// A named group of settings. On the settings home it is one row (icon,
+/// name, a line with its current state) that opens a page with [rows].
+///
+/// An app passes its groups to `ZtSettingsPage(groups: ...)`, built in its
+/// own `build` so the rows follow the app's state: the open page is redrawn
+/// whenever the settings page is.
+class ZtSettingsGroup {
+  const ZtSettingsGroup({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.rows,
+    this.summary,
+    this.inline = false,
+  });
+
+  /// Stable name, unique among the app's groups (not shown).
+  final String id;
+  final IconData icon;
+  final String title;
+
+  /// The line under the name on the settings home: the group's current
+  /// state in a few words ("Ask first · Wi-Fi only").
+  final String? summary;
+
+  final List<ZtSettingsRow> rows;
+
+  /// Shows [rows] directly on the settings home, under the app's name,
+  /// with no page to open. For an app with only a handful of settings.
+  final bool inline;
+}

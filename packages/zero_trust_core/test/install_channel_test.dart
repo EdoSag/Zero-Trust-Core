@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 void main() {
   group('ZtInstallChannel', () {
@@ -57,6 +58,7 @@ void main() {
 
     Future<Finder> findRow(WidgetTester tester) async {
       final row = find.text('Support the project');
+      await openSettingsGroup(tester, aboutGroup);
       // The row sits right below Help and feedback, which every build
       // shows once the app can open links.
       await tester.scrollUntilVisible(find.text('Help and feedback'), 100,

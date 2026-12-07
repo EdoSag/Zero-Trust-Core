@@ -142,8 +142,8 @@ void main() {
     await tester
         .pumpWidget(app(ZtSettingsPage(onSignedOut: () {}), dark: false));
     await settle(tester);
-    expect(tester.getSemantics(find.text('Security')),
-        matchesSemantics(label: 'Security', isHeader: true));
+    expect(tester.getSemantics(find.text('For every Zero-Trust app')),
+        matchesSemantics(label: 'For every Zero-Trust app', isHeader: true));
 
     final key = RecoveryKey.generate();
     await tester.pumpWidget(

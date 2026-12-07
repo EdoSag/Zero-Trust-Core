@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 const email = 'edo@example.com';
 const password = 'correct horse battery';
@@ -64,8 +65,12 @@ void main() {
     return backend.currentUserId!;
   }
 
-  Future<void> show(WidgetTester tester, ZtCapabilities caps) async {
+  /// Shows settings and opens [group] from its home.
+  Future<void> show(WidgetTester tester, ZtCapabilities caps,
+      {String group = securityGroup}) async {
     await tester.pumpWidget(settings(caps));
+    await tester.pumpAndSettle();
+    await openSettingsGroup(tester, group);
     await tester.pumpAndSettle();
   }
 
@@ -134,7 +139,11 @@ void main() {
     testWidgets('a phone shows neither browser row', (tester) async {
       await tester.runAsync(signedIn);
       await show(tester, phone);
+      expect(find.text('Auto-lock'), findsOneWidget);
       expect(find.text('Remember on this browser'), findsNothing);
+      await closeSettingsGroup(tester);
+      await openSettingsGroup(tester, accountCard);
+      expect(find.text('Sign out'), findsOneWidget);
       expect(find.text('Sign out and remove data from this browser'),
           findsNothing);
     });
@@ -254,7 +263,7 @@ void main() {
       await tester.runAsync(() async {
         await account.rememberSession(Uint8List(32));
       });
-      await show(tester, browser);
+      await show(tester, browser, group: accountCard);
       await scrollTo(tester, 'Sign out and remove data from this browser');
       expect(find.text('For shared or public computers'), findsOneWidget);
       await tester.tap(find.text('Sign out and remove data from this browser'));
@@ -304,6 +313,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      await openSettingsGroup(tester, 'אבטחה ופרטיות');
       await scrollTo(tester, 'לזכור בדפדפן הזה');
       expect(find.text('כבוי: הסיסמה נדרשת בכל פתיחה של הדף'), findsOneWidget);
       // Right to left: the switch sits at the left edge, the text right of it.

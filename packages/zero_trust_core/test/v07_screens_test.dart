@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 const email = 'edo@example.com';
 const strong = 'ocean-maple-rocket-violin';
@@ -162,7 +163,9 @@ void main() {
       onSignedOut: () {},
       onOpenUrl: opened.add,
     )));
+    await tester.pumpAndSettle();
 
+    await openSettingsGroup(tester, securityGroup);
     await tester.scrollUntilVisible(
         find.text('How your data is protected'), 100);
     await tester.tap(find.text('How your data is protected'));
@@ -170,15 +173,20 @@ void main() {
     expect(find.text('Encrypted on your phone'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await closeSettingsGroup(tester);
 
-    // A tall screen, so the whole list is laid out at once.
-    tester.view.physicalSize = const Size(800, 12000);
+    // A tall, narrow screen, so the whole list is laid out at once.
+    tester.view.physicalSize = const Size(600, 12000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpAndSettle();
-    expect(find.text('Other Zero-Trust apps'), findsOneWidget);
-    expect(find.text('Zero-Trust Tasks'), findsOneWidget,
-        reason: 'only in About: the current app is not listed');
+    // The other apps have a page of their own, off the settings home.
+    expect(find.text('Zero-Trust Contacts'), findsNothing);
+    await openSettingsGroup(tester, otherAppsGroup);
+    expect(
+        find.widgetWithText(AppBar, 'Other Zero-Trust apps'), findsOneWidget);
+    expect(find.text('Zero-Trust Tasks'), findsNothing,
+        reason: 'the current app is not listed');
     for (final name in [
       'Notes',
       'Fitness',
@@ -237,6 +245,9 @@ void main() {
     expect(opened.last.toString(), 'https://zerotrust.bz/install/#clock');
 
     // No wallpaper palette in tests (as on iOS): the switch is hidden.
+    await closeSettingsGroup(tester);
+    await openSettingsGroup(tester, appearanceGroup);
+    expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Use wallpaper colours'), findsNothing);
   });
 
@@ -256,6 +267,7 @@ void main() {
     await account.signUp(email: email, password: strong);
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
     await tester.pumpAndSettle();
+    await openSettingsGroup(tester, securityGroup);
     await tester.scrollUntilVisible(find.text('Allow screenshots'), 100);
     final tile = find.widgetWithText(SwitchListTile, 'Allow screenshots');
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
@@ -289,10 +301,9 @@ void main() {
     await tester.pumpWidget(
         app(ZtSettingsPage(onSignedOut: () {}, accountOptional: true)));
     await tester.pumpAndSettle();
+    await openSettingsGroup(tester, securityGroup);
     await tester.scrollUntilVisible(find.text('Allow screenshots'), 100);
     final tile = find.widgetWithText(SwitchListTile, 'Allow screenshots');
-    expect(tester.getRect(tile).top,
-        greaterThan(tester.getRect(find.text('Appearance')).bottom));
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(allowed, isTrue);
@@ -303,7 +314,8 @@ void main() {
     await account.signUp(email: email, password: strong);
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Change password'), 100);
+    await openSettingsGroup(tester, securityGroup);
+    expect(find.text('Lock now'), findsOneWidget);
     expect(find.text('Allow screenshots'), findsNothing);
   });
 
@@ -313,6 +325,8 @@ void main() {
     final checker = AlwaysBreached();
     breaches = checker;
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
+    await tester.pumpAndSettle();
+    await openSettingsGroup(tester, accountCard);
     await tester.tap(find.text('Change password'));
     await tester.pumpAndSettle();
     await tester.enterText(

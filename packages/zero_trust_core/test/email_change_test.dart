@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 /// Z14: change the account's email from settings.
 void main() {
@@ -60,6 +61,7 @@ void main() {
     await account.signUp(email: email, password: password);
     await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
     await settle(tester);
+    await openSettingsGroup(tester, accountCard);
 
     final tile = find.text('Change email');
     expectOnScreen(tester, tile);

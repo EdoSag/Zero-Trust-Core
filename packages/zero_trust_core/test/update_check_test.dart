@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 /// S-1: builds installed from GitHub tell the person when a newer signed
 /// release is out, and link to Obtainium.
@@ -234,6 +235,7 @@ void main() {
       await tester.pumpWidget(
           app(ZtSettingsPage(onSignedOut: () {}, version: '0.6.0')));
       await settle(tester);
+      await openSettingsGroup(tester, aboutGroup);
       await showAbout(tester);
 
       final appRow = find.widgetWithText(ListTile, 'Zero-Trust Notes');
@@ -276,6 +278,7 @@ void main() {
       await tester.pumpWidget(
           app(ZtSettingsPage(onSignedOut: () {}, accountOptional: true)));
       await settle(tester);
+      await openSettingsGroup(tester, aboutGroup);
       await showAbout(tester);
       expect(requests, isEmpty);
       final updateRow = find.byKey(const ValueKey('zt-app-updates'));
@@ -302,6 +305,7 @@ void main() {
       await tester.pumpWidget(
           app(ZtSettingsPage(onSignedOut: () {}, accountOptional: true)));
       await settle(tester);
+      await openSettingsGroup(tester, aboutGroup);
       await showAbout(tester);
       expect(find.text('You have the latest version (0.6.0)'), findsOneWidget);
     });
@@ -313,6 +317,7 @@ void main() {
             ZtSettingsPage(onSignedOut: () {}, accountOptional: true),
             channel: store));
         await settle(tester);
+        await openSettingsGroup(tester, aboutGroup);
         await tester.scrollUntilVisible(find.text('Open-source licences'), 200,
             scrollable: find.byType(Scrollable).first);
         expect(find.byKey(const ValueKey('zt-app-updates')), findsNothing);
