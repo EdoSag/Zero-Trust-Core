@@ -833,6 +833,14 @@ derivation and sign-in fails.
 - [Privacy policy](https://zerotrust.bz/privacy/) and
   [terms](https://zerotrust.bz/terms/).
 
+## Support the project
+
+The Zero-Trust apps are free and open source, built by one developer. If they're
+useful to you, you can sponsor the work on
+[GitHub Sponsors](https://github.com/sponsors/EdoSag), once or every month.
+Sponsoring is a thank-you, not a purchase: it doesn't unlock features or change
+your account. More on [zerotrust.bz/support](https://zerotrust.bz/support/#sponsor).
+
 ## License
 
 Copyright (C) 2026 Edo Sagron (https://zerotrust.bz)
