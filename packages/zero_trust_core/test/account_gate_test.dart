@@ -287,7 +287,12 @@ void main() {
       await tester.enterText(
           find.widgetWithText(TextField, 'Password'), password);
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await settle(tester);
+      // The button's spinner keeps turning, so fixed steps, no settling.
+      for (var i = 0; i < 20 && !slow.waiting; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
       expect(slow.waiting, isTrue);
       expect(close().onPressed, isNull);
 
