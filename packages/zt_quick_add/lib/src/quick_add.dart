@@ -404,8 +404,10 @@ QuickAdd parseQuickAdd(
   }
 
   const t = r'(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?';
-  take(_re('(?:from\\s+|מ-?|משעה\\s+)?$t\\s*(?:-|–|to|until|till|עד)\\s*$t'),
-      (m) {
+  // "at" or ב- before it goes with it ("at 1-2pm").
+  take(
+      _re('(?:from\\s+|at\\s+|@\\s*|מ-?|משעה\\s+|בשעה\\s+|ב-?)?'
+          '$t\\s*(?:-|–|to|until|till|עד)\\s*$t'), (m) {
     if (hour != null) return false;
     final marked = m.group(2) != null ||
         m.group(3) != null ||
@@ -415,12 +417,11 @@ QuickAdd parseQuickAdd(
     var end = minutesOf(m.group(4)!, m.group(5), m.group(6));
     var start = minutesOf(m.group(1)!, m.group(2), m.group(3));
     if (start == null || end == null) return false;
-    // "1-2pm": the start takes the end's pm.
+    // "1-2pm", "12-1am": the start takes the end's am or pm where that
+    // puts it before the end.
     if (m.group(3) == null && m.group(6) != null) {
-      final pmStart = start + 12 * 60;
-      if (m.group(6)!.toLowerCase().startsWith('p') && pmStart < end) {
-        start = pmStart;
-      }
+      final withEnd = minutesOf(m.group(1)!, m.group(2), m.group(6));
+      if (withEnd != null && withEnd < end) start = withEnd;
     }
     if (m.group(3) == null && m.group(6) == null && m.group(2) == null) {
       start = afternoon(start);

@@ -58,6 +58,23 @@ void main() {
     expect(p('Call 10-12').title, 'Call 10-12');
   });
 
+  test('a range takes the end\'s am, and its "at" goes with it', () {
+    // Review notes on this package: "12-1am" is a one-hour call at
+    // midnight, and "at 1-2pm" leaves no "at" behind.
+    final midnight = p('Call tomorrow 12-1am');
+    expect(midnight.start, DateTime(2026, 11, 11));
+    expect(midnight.end, DateTime(2026, 11, 11, 1));
+    final at = p('Call tomorrow at 1-2pm');
+    expect(at.title, 'Call');
+    expect(at.start, DateTime(2026, 11, 11, 13));
+    expect(at.end, DateTime(2026, 11, 11, 14));
+    expect(at.location, isNull);
+    final place = p('Call tomorrow at 1-2pm at Cafe Noir');
+    expect(place.title, 'Call');
+    expect(place.location, 'Cafe Noir');
+    expect(p('Call tomorrow 9-11am').start, DateTime(2026, 11, 11, 9));
+  });
+
   test('places, and month first', () {
     final q = p('Meet at Cafe Noir tomorrow');
     expect(q.title, 'Meet');
