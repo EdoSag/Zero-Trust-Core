@@ -97,6 +97,8 @@ void main() {
           return const SizedBox();
         })),
       ));
+      // The core's strings load asynchronously; the page builds after.
+      await tester.pumpAndSettle();
       return context;
     }
 
