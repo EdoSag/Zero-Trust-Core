@@ -50,10 +50,10 @@ void main() {
       deviceZone: () async => throw StateError('no plugin'),
     );
     await reminders.initialize();
-    expect(reminders.zone.name, 'UTC');
+    expect(reminders.zone, tz.UTC);
     final unknown = on('Mars/Olympus_Mons');
     await unknown.initialize();
-    expect(unknown.zone.name, 'UTC');
+    expect(unknown.zone, tz.UTC);
   });
 
   test('daily: the next wall-clock time in the phone\'s zone, every day',

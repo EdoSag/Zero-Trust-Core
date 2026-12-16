@@ -87,7 +87,8 @@ void main() {
     expect(args['title'], 'Noa: Amoxicillin');
     expect(args['body'], '5 ml at 10:00');
     expect(ztReminderPayload(args['payload'] as String), 'dose-42');
-    expect(args['timeZoneName'], 'UTC');
+    // The same zone the apps hand over today (tz.UTC is "Etc/UTC").
+    expect(args['timeZoneName'], 'Etc/UTC');
     expect(args['scheduledDateTime'], '2026-01-12T08:00:00');
     expect(args.containsKey('matchDateTimeComponents'), isFalse);
     final android = args['platformSpecifics'] as Map<Object?, Object?>;
