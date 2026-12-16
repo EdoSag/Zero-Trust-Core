@@ -332,6 +332,25 @@ The same migration guards `profiles`: key material can't be erased or
 downgraded, and every replaced key row is kept in `profile_key_history`
 (owner read-only, newest 50) so a bad write can be rolled back.
 
+### Opening the app's store after unlock
+
+Most apps open their own store when the vault unlocks, and show their home
+only once it is open. `ZtOpeningHome` does that: a spinner (or the app's own
+`loading` screen) while it opens, then `home`. If opening fails, it says why
+with a Try again button that opens it again. A vault that locks while the
+store is opening is not a failure; the gate takes over.
+
+```dart
+ZtAccountGate(
+  home: (_) => ZtOpeningHome(
+    opening: vaultRepositoryProvider, // any FutureProvider
+    errorText: (context, error) =>
+        context.l10n.cantOpenContacts(ztErrorMessage(error)),
+    home: (_) => const HomePage(),
+  ),
+)
+```
+
 ### Sync
 
 Add the encrypted SQLite build to the app's `pubspec.yaml` once:

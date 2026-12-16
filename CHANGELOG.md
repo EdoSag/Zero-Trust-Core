@@ -6,6 +6,17 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One screen behind the unlock while the app's store opens**
+  (`ZtOpeningHome`). Contacts, Notes, Tasks and Fitness each carry the same
+  screen: a spinner, the error with a Try again button, then the home. It
+  now takes the provider that opens the store, the app's own error words
+  and, if it wants one, its own loading screen. The button is off while a
+  new try is running. Core gains the `tryAgain` string (English and Hebrew).
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  the `switch` on the store provider in the app's gate with
+  `ZtOpeningHome(opening: ..., errorText: ..., home: ...)`. Keep the app's
+  own `tryAgain` string if other screens use it.
+
 - **One listener for the links in account emails** (`ZtEmailLinks`). It
   replaces the `email_links.dart` / `incoming_links.dart` each app carries.
   It takes the strictest of the app copies (ZT Keyboard's): only `https`
