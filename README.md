@@ -27,6 +27,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
+| `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend and a live encrypted copy) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
@@ -504,6 +505,45 @@ remembered in the account's own store (`ztSharingNameProvider`). Text comes
 from `ZtSharingStrings` (English and Hebrew, by the app's locale); the app's
 name comes from `ZtAppConfig.displayName`.
 
+### Reading another app's items (`packages/zt_suite_items`)
+
+Some apps show a sibling's items: ZT Phone and ZT Messages read ZT Contacts,
+ZT Quests reads ZT Tasks, ZT Calendar reads Notes, Tasks and Contacts. The
+package does the part every one of them repeated: derive the sibling's key at
+unlock and zero it on lock, keep a separate encrypted copy of its items
+(`<reader>_<app>`, such as `phone_contacts`, so the copy already on a phone
+carries over), keep it up to date, and make sure the reader never uploads to
+the sibling. Pin it to the same commit as `zero_trust_core`:
+
+```yaml
+zt_suite_items:
+  git: { url: https://github.com/EdoSag/Zero-Trust-Core.git, path: packages/zt_suite_items, ref: <sha> }
+```
+
+```dart
+final contactsKeyProvider =
+    NotifierProvider<ZtSiblingKeys, Map<String, Uint8List>>(
+        () => ZtSiblingKeys({'contacts'}));
+
+// Where the app unlocks its own vault, with the account key:
+await ref.read(contactsKeyProvider.notifier).deriveFrom(dek);
+
+final contactsMirrorProvider = FutureProvider<ZtSiblingMirror>((ref) =>
+    openSiblingMirror(ref,
+        reader: 'phone',
+        appId: 'contacts',
+        key: ref.watch(contactsKeyProvider)['contacts']));
+
+final mirror = await ref.watch(contactsMirrorProvider.future);
+mirror.watch();        // the live items, again after every change
+mirror.lastRefreshOk;  // null until the first pull, then true or false
+```
+
+The engine runs on a `ReadOnlySyncBackend`, so an upload throws instead of
+reaching the account. `writable: true` is only for an app that writes the
+sibling's items itself (ZT Calendar creating a note). A copy the key can't
+read is moved aside and pulled again; deleting it loses nothing.
+
 ### Place reminders (`packages/zt_places`)
 
 "Remind me when I arrive at / leave a place", watched by the phone itself
@@ -833,6 +873,7 @@ Android widgets in every app use the shared look in
 (cd packages/zt_scheduler && dart pub get && dart test)
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
+(cd packages/zt_suite_items && flutter pub get && flutter test)
 # Database: every migration plus the guard tests, on a plain Postgres 16
 (cd supabase && psql -v ON_ERROR_STOP=1 -f tests/00_supabase_stub.sql \
   $(for f in migrations/*.sql; do echo -f "$f"; done) -f tests/key_guard_test.sql \
