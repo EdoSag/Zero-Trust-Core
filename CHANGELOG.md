@@ -6,6 +6,16 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **`ZtAccountGate` for apps where the account is optional or on its own
+  page.** `signedOutHome` opens the app signed out and shows the sign-in
+  screen, with a close button, once `ztWantsSignInProvider` asks for it
+  (ZT Gallery, Clock). `onClose` puts a close button on the sign-in and
+  unlock screens, and `popOnLock: false` stops a lock from popping the page
+  that holds the gate (ZT Camera, Keyboard). ZT Wallet's gate needs nothing
+  new: `allowLocal: false` and `onSignedOut` cover it.
+  **Upgrade notes:** optional; the defaults behave as before. ZT Clock's
+  silent first-run vault on this phone is not covered yet; it keeps its own
+  gate until its pilot.
 - **One startup call** (`ztRunApp`). It replaces the body of each app's
   `main()`: `beforeStart`, the language from Settings, the account server
   (`ZtServer`, `ZtServer.fromEnv`), `ZtEmailLinks` with the app's

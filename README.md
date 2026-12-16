@@ -244,6 +244,22 @@ passes `allowLocal: false`.
 - Apps with key-derived item ids, or that want to merge on a clash,
   override `ztLocalMoveProvider`.
 
+### When the account is not the way in
+
+Two more shapes of `ZtAccountGate`:
+
+- **The app works signed out** (ZT Gallery, Clock): pass `signedOutHome`.
+  While nobody is signed in and nothing is kept on the device, the gate
+  shows it instead of the sign-in screen. A "Sign in" row there calls
+  `ref.read(ztWantsSignInProvider.notifier).ask()`; the sign-in screen
+  then has a close button that comes back. Signed in but locked still asks
+  to unlock.
+- **The account sits on its own page** (ZT Camera, Keyboard): push a page
+  holding the gate, with `onClose` to pop it and `popOnLock: false`. The
+  sign-in and unlock screens get a close button, and a lock no longer pops
+  every page, which would close the gate's own page; the app closes its
+  other pages itself.
+
 ### Unlock: offline and biometrics
 
 `ZtUnlockScreen` works offline: `AccountService.unlock` keeps the device's
