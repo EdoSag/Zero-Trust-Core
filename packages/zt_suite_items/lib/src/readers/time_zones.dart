@@ -20,14 +20,16 @@ abstract final class SuiteZones {
     }
   }
 
-  /// [t]'s wall-clock time in [zone], as a plain local DateTime with those
-  /// fields (rule expansion works on wall-clock fields).
+  /// [t]'s wall-clock time in [zone], as a UTC DateTime with those fields
+  /// (rule expansion works on wall-clock fields; UTC has no daylight-saving
+  /// gaps of its own to shift them).
   static DateTime wallClockIn(tz.Location zone, DateTime t) {
     final z = tz.TZDateTime.from(t, zone);
-    return DateTime(z.year, z.month, z.day, z.hour, z.minute, z.second);
+    return DateTime.utc(z.year, z.month, z.day, z.hour, z.minute, z.second);
   }
 
-  /// The instant of wall-clock [wall] in [zone], as a local DateTime.
+  /// The instant of wall-clock [wall] (its fields, as from [wallClockIn]) in
+  /// [zone], as a local DateTime.
   static DateTime instantFromWall(tz.Location zone, DateTime wall) {
     final z = tz.TZDateTime(zone, wall.year, wall.month, wall.day, wall.hour,
         wall.minute, wall.second);

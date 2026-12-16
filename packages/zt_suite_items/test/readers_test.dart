@@ -278,6 +278,65 @@ void main() {
           const Duration(minutes: 30));
     });
 
+    test('UNTIL counts on the event zone\'s clock', () {
+      // 9:00 New York daily; the series ends at 10:00 UTC on Dec 3, before
+      // that day's 9:00 (14:00 UTC).
+      final start = DateTime.utc(2026, 12, 1, 14);
+      final e = SuiteEvent.fromItem('ny', {
+        'kind': 'event',
+        'title': 'Sync',
+        'start': start.toIso8601String(),
+        'end': start.add(const Duration(minutes: 30)).toIso8601String(),
+        'rrule': 'FREQ=DAILY;UNTIL=20261203T100000Z',
+        'tz': 'America/New_York',
+      })!;
+      final got = e.occurrenceStarts(
+        DateTime.utc(2026, 11, 30),
+        DateTime.utc(2026, 12, 10),
+      );
+      expect([
+        for (final t in got) t.toUtc()
+      ], [
+        DateTime.utc(2026, 12, 1, 14),
+        DateTime.utc(2026, 12, 2, 14),
+      ]);
+    });
+
+    test('the limit counts only the occurrences returned', () {
+      final start = DateTime.utc(2026, 1, 5, 14);
+      final e = SuiteEvent.fromItem('ny', {
+        'kind': 'event',
+        'title': 'Sync',
+        'start': start.toIso8601String(),
+        'rrule': 'FREQ=DAILY',
+        'exdates': [DateTime.utc(2026, 6, 10, 13).toIso8601String()],
+        'tz': 'America/New_York',
+      })!;
+      final got = e.occurrenceStarts(
+        DateTime.utc(2026, 6, 10),
+        DateTime.utc(2026, 6, 20),
+        limit: 1,
+      );
+      expect([for (final t in got) t.toUtc()], [DateTime.utc(2026, 6, 11, 13)]);
+    });
+
+    test('an all-day occurrence already under way is found', () {
+      final e = SuiteEvent(
+        id: 'a',
+        title: 'Away',
+        start: DateTime(2026, 3, 29),
+        end: DateTime(2026, 3, 30),
+        allDay: true,
+        rrule: 'FREQ=DAILY;COUNT=3',
+      );
+      final got = SuiteEvents.between(
+        [e],
+        DateTime(2026, 3, 30, 23, 30),
+        DateTime(2026, 3, 31),
+      );
+      expect([for (final o in got) o.start], [DateTime(2026, 3, 30)]);
+    });
+
     test('an all-day series keeps its length in days', () {
       final e = SuiteEvent(
         id: 'a',

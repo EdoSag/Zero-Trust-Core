@@ -205,7 +205,8 @@ class RecurrenceRule {
       );
 
   /// Start times of the occurrences that begin in `[from, to)`, given the
-  /// series' first start [dtStart] (local). [dtStart] itself is always the
+  /// series' first start [dtStart] (local, or UTC fields standing for
+  /// another zone's wall clock; the results follow it). [dtStart] itself is always the
   /// first occurrence, as in RFC 5545. [exclude] holds starts to skip
   /// (EXDATE); they still count towards [count].
   ///
@@ -301,8 +302,12 @@ class RecurrenceRule {
   /// [start], sorted, with [start]'s time of day.
   List<DateTime> _candidates(DateTime start, int period) {
     final step = period * interval;
-    DateTime at(int y, int m, int d) =>
-        DateTime(y, m, d, start.hour, start.minute, start.second);
+    // A UTC start stands for wall-clock fields in another zone (see
+    // SuiteZones): keep the candidates in UTC too, so the phone's own
+    // daylight-saving gaps can't move them.
+    DateTime at(int y, int m, int d) => start.isUtc
+        ? DateTime.utc(y, m, d, start.hour, start.minute, start.second)
+        : DateTime(y, m, d, start.hour, start.minute, start.second);
     List<DateTime> days;
     switch (frequency) {
       case Frequency.daily:

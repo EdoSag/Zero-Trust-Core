@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import 'json_fields.dart';
 import 'recurrence.dart';
@@ -98,28 +99,54 @@ class SuiteEvent {
     if (zone == null) {
       return rule.between(start, from, to, exclude: skip, limit: limit);
     }
+    // Expand on the zone's wall clock, UNTIL included, then turn each
+    // start back into an instant. The slack around the window and the
+    // left-out starts mustn't use up [limit], so it applies afterwards.
+    final until = _untilWallIn(zone);
+    final wallRule = until == null ? rule : rule.copyWith(until: until);
     const slack = Duration(days: 2);
     return [
-      for (final w in rule.between(
+      for (final w in wallRule.between(
         SuiteZones.wallClockIn(zone, start),
         SuiteZones.wallClockIn(zone, from).subtract(slack),
         SuiteZones.wallClockIn(zone, to).add(slack),
-        limit: limit,
+        limit: limit + skip.length + 32,
       ))
         if (SuiteZones.instantFromWall(zone, w) case final t
             when !t.isBefore(from) && t.isBefore(to) && !skip.contains(t))
           t,
-    ];
+    ].take(limit).toList();
+  }
+
+  /// The rule's UNTIL as wall-clock fields in [zone] (UTC fields, like
+  /// [SuiteZones.wallClockIn]): a `...Z` stamp is an instant and is
+  /// converted; a floating time or a date is already that zone's wall
+  /// clock. Null without UNTIL.
+  DateTime? _untilWallIn(tz.Location zone) {
+    final text = rrule;
+    if (text == null) return null;
+    final m = RegExp(r'(?:^|;)UNTIL=([0-9TZ]+)', caseSensitive: false)
+        .firstMatch(
+            text.replaceFirst(RegExp('^RRULE:', caseSensitive: false), ''));
+    if (m == null) return null;
+    final raw = m.group(1)!.toUpperCase();
+    final local = RecurrenceRule.parseUntil(raw);
+    if (local == null) return null;
+    if (raw.endsWith('Z')) return SuiteZones.wallClockIn(zone, local);
+    return DateTime.utc(local.year, local.month, local.day, local.hour,
+        local.minute, local.second);
   }
 
   /// The end of the occurrence starting at [s]. All-day occurrences keep
   /// their length in days, so a daylight-saving change inside one doesn't
   /// move its end off midnight.
   DateTime endFor(DateTime s) {
-    final d = duration;
-    if (!allDay) return s.add(d);
-    return DateTime(s.year, s.month, s.day + (d.inHours / 24).round());
+    if (!allDay) return s.add(duration);
+    return DateTime(s.year, s.month, s.day + _days);
   }
+
+  /// An all-day event's length in calendar days.
+  int get _days => (duration.inHours / 24).round();
 
   static DateTime? _parseTime(Object? v) {
     if (v is! String) return null;
@@ -230,8 +257,14 @@ abstract final class SuiteEvents {
         }
         continue;
       }
+      // Look back far enough for an occurrence that started earlier and is
+      // still going: in whole days for all-day events, whose length in
+      // hours changes with daylight saving.
+      final back = e.allDay
+          ? DateTime(from.year, from.month, from.day - e._days)
+          : from.subtract(e.duration);
       for (final s in e.occurrenceStarts(
-        from.subtract(e.duration),
+        back,
         to,
         moved: moved[e.id] ?? const {},
         limit: limit,
