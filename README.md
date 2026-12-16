@@ -673,6 +673,104 @@ final title = task.displayTitle(l10n.untitledTask); // the reader's language
 final week = SuiteEvents.between(events, now, now.add(const Duration(days: 7)));
 ```
 
+### Alarms and background jobs (Android)
+
+`ZtAlarms` sets exact alarms by the app's own id. They fire while the app is
+closed or locked and come back after a restart or an app update: the core
+keeps each one on the phone, encrypted with a Keystore key, and sets it
+again. When one fires it does what the app chose:
+
+```dart
+await ZtAlarms.instance.schedule(ZtAlarm(
+  id: callBack.id,
+  at: callBack.at,
+  payload: callBack.id,
+  action: ZtAlarmAction.notify(ZtNotification(
+    channelId: 'call_backs',              // the app's own ids, unchanged
+    channelName: l10n.callBackChannel,
+    id: 5000 + (ZtAlarms.javaHashCode(callBack.id) & 0xffff),
+    title: l10n.callBackReminder(name),
+    publicTitle: l10n.callBackChannel,    // all the lock screen shows
+    importance: ZtNotificationImportance.high,
+    category: ZtNotificationCategory.reminder,
+  )),
+));
+ZtAlarms.instance.opened.listen((_) async {
+  for (final tap in await ZtAlarms.instance.takeOpened()) { ... }
+});
+```
+
+- `ZtAlarmAction.notify` posts a notification (with up to three buttons
+  that broadcast to the app's own receivers); `ZtAlarmAction.broadcast`
+  sends the app's own action to the app's own receiver, for work that must
+  happen in Android code at once (send the text, start ringing);
+  `ZtAlarmAction.runDart` runs a Dart entrypoint in the background (see
+  below). A running app also hears every alarm on `fired`.
+- `timing`: `exact` (on the minute once "Alarms & reminders" is allowed,
+  otherwise a few minutes late at most), `alarmClock` (Android's alarm
+  clock API, shown as the next alarm) or `inexact`. `exactState()`,
+  `openExactSettings()` and `markExactAsked()` ask for "Alarms & reminders"
+  once, as ZT Phone does. An alarm whose time passed while the phone was
+  off fires right after the restart; `fired` and the broadcast carry both
+  times, so the app decides what a late alarm still does.
+- `beforeUnlock: true` keeps the alarm in device-protected storage, so it
+  rings before the first unlock after a restart (ZT Clock).
+- `cancel(id)`, `cancelAll()` (signing out) and `list()`.
+  `setRestartReceiver` names an app receiver that hears each restart, for
+  an app that also works out alarms of its own.
+
+`ZtJobs` runs a Dart entrypoint once or every so often when its conditions
+hold, on Android's JobScheduler (no WorkManager in every app):
+
+```dart
+await ZtJobs.instance.schedule(const ZtJob.periodic(
+  name: 'zt_mail_new_mail_check', entrypoint: 'newMailCheck',
+  every: Duration(minutes: 15),
+  constraints: ZtJobConstraints(network: ZtJobNetwork.connected),
+  backoff: ZtJobBackoff.linear, backoffDelay: Duration(minutes: 15),
+));
+
+@pragma('vm:entry-point')            // in lib/main.dart
+Future<void> newMailCheck() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  try {
+    final run = await ZtBackground.instance.run();
+    ...
+    await ZtBackground.instance.notify(ZtNotification(...));
+  } finally {
+    await ZtBackground.instance.finish();   // or finish(retry: true)
+  }
+}
+```
+
+`ZtExistingJob.keep` (the default for a periodic job) leaves a waiting job
+alone, so opening the app doesn't push it back; `ZtJob.once` replaces. A
+run ends at `finish` or after its `timeout` (at most 9 minutes). Android
+code the background needs (an app's own channels) is set up with
+`ZtBackgroundEngine.setSetup(...)` in the app's `Application.onCreate`.
+
+**Permissions.** The core's manifest adds no permission, so an app that
+doesn't use alarms or jobs is unchanged; its new receivers are off until
+the app sets its first alarm. An app that uses them declares, in its own
+`AndroidManifest.xml`:
+
+- `RECEIVE_BOOT_COMPLETED`: alarms come back after a restart, and jobs are
+  kept over one. Without it, alarms come back when the app is next opened
+  and jobs must be scheduled again then.
+- `SCHEDULE_EXACT_ALARM` (asked of the person on Android 12+, as ZT Phone
+  and Messages do) or `USE_EXACT_ALARM` (alarm clock and calendar apps
+  only, as ZT Clock does): alarms on the minute.
+- `POST_NOTIFICATIONS`, and `USE_FULL_SCREEN_INTENT` for `fullScreen`.
+
+A notification icon named in `smallIcon` is found by name, so keep it from
+resource shrinking (`tools:keep="@drawable/ic_notification"` in
+`res/raw/keep.xml`). The extras an app's receiver reads are
+`bz.zerotrust.extra.ALARM_ID`, `ALARM_PAYLOAD`, `ALARM_AT`,
+`ALARM_FIRED_AT`, `ALARM_NOTIFICATION_ID`, `ALARM_BUTTON` and
+`ALARM_RESTART_REASON` (`ZtAlarms.EXTRA_*` in Java). Job ids are taken
+from 0x5A540000 to 0x5A54FFFF.
+
 ### Place reminders (`packages/zt_places`)
 
 "Remind me when I arrive at / leave a place", watched by the phone itself

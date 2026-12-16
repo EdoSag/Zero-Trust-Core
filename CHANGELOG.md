@@ -6,6 +6,44 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Exact alarms and background jobs on Android** (`ZtAlarms`, `ZtJobs`,
+  `ZtBackground`). `ZtAlarms` sets, cancels and lists alarms by the app's
+  own id; when one fires it posts the app's notification, sends the app's
+  own action to the app's own receiver, or runs a Dart entrypoint. The
+  core keeps each alarm on the phone, sealed with a Keystore key (as ZT
+  Phone and Messages keep theirs), and sets it again after a restart, an
+  update, a clock change or "Alarms & reminders" being allowed, and when
+  the app opens. Without "Alarms & reminders" an exact alarm is set to be
+  allowed while the phone dozes, a few minutes late at most, as in ZT
+  Phone, Messages and Clock; `alarmClock` uses Android's alarm clock API
+  and `beforeUnlock` rings before the first unlock, as ZT Clock does.
+  `ZtJobs` runs a Dart entrypoint once or periodically with conditions
+  (connection, battery not low, charging, idle), back-off and a timeout,
+  on Android's JobScheduler; `ZtBackground` is the entrypoint's side
+  (what the run is, post a notification, finish or retry). This is what ZT
+  Mail and Privacy each built on WorkManager, without adding WorkManager
+  (and its start-up work and merged permissions) to every app.
+  `ZtNotification` describes the notifications of both, with the app's
+  own channel and notification ids.
+  **Permissions:** none. The core's manifest gains two receivers that are
+  off until the app sets its first alarm, the alarm receiver and the job
+  service, none exported; an app that doesn't call the new API behaves as
+  before and its permission list doesn't change. An app that uses them
+  declares what it needs in its own manifest: `RECEIVE_BOOT_COMPLETED`
+  (back after a restart), `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`
+  (on the minute), `POST_NOTIFICATIONS`, `USE_FULL_SCREEN_INTENT`.
+  **Upgrade notes:** optional; an app builds unchanged. To move (later,
+  per app): ZT Phone, Messages and Clock replace their AlarmManager,
+  restart receiver and store with `ZtAlarms.schedule` (passing their own
+  channel ids, notification ids and action names; `ZtAlarms.javaHashCode`
+  keeps ids worked out in Kotlin), and keep the permissions they declare.
+  Alarms set by the old code must be set again through `ZtAlarms` once
+  (the core can't read the app's old store). ZT Mail and Privacy schedule
+  their entrypoints with `ZtJobs`, call `ZtBackground` instead of their
+  `zt_mail/notify` and `zt_privacy/daily` channels, cancel their old
+  WorkManager work once, and declare `RECEIVE_BOOT_COMPLETED` (WorkManager
+  added it for them before).
+
 - **Settings links open without the app passing an opener.** Every app
   passed the same `onOpenUrl: (url) => launchUrl(url, mode:
   LaunchMode.externalApplication)`. `ZtSettingsPage` and `ZtPlansScreen` now
