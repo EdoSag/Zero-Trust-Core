@@ -17,6 +17,9 @@ dependencies:
   # Same repository, same commit as the app's zero_trust_core pin.
   zero_trust_core:
     path: ../zero_trust_core
+  # RecurrenceRule (re-exported), pure Dart.
+  zt_recurrence:
+    path: ../zt_recurrence
 
 dev_dependencies:
   flutter_test:
