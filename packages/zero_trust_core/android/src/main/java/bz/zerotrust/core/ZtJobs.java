@@ -242,21 +242,24 @@ final class ZtJobs implements MethodChannel.MethodCallHandler {
             } else {
                 b.setOverrideDeadline(0);
             }
+            if (isRunning(id)) REPLACED.add(id);
+            int result;
             try {
-                if (isRunning(id)) REPLACED.add(id);
-                js.schedule(b.build());
+                result = js.schedule(b.build());
             } catch (RuntimeException ex) {
-                REPLACED.remove(id);
-                if (Build.VERSION.SDK_INT >= 31) {
-                    // Out of expedited time: as a plain job, due now.
-                    try {
-                        js.schedule(new JobInfo.Builder(id, new ComponentName(context, ZtJobService.class))
-                                .setExtras(extras).setOverrideDeadline(0).build());
-                    } catch (RuntimeException ignored) {
-                        // Nothing more to try.
-                    }
+                result = JobScheduler.RESULT_FAILURE;
+            }
+            if (result != JobScheduler.RESULT_SUCCESS && Build.VERSION.SDK_INT >= 31) {
+                // Out of expedited time (a failure result or an exception):
+                // as a plain job, due now, so the alarm's run isn't lost.
+                try {
+                    result = js.schedule(new JobInfo.Builder(id, new ComponentName(context, ZtJobService.class))
+                            .setExtras(extras).setOverrideDeadline(0).build());
+                } catch (RuntimeException ignored) {
+                    result = JobScheduler.RESULT_FAILURE;
                 }
             }
+            if (result != JobScheduler.RESULT_SUCCESS) REPLACED.remove(id);
         }
     }
 
