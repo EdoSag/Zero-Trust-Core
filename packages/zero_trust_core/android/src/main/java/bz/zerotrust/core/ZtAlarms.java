@@ -557,7 +557,8 @@ public final class ZtAlarms implements MethodChannel.MethodCallHandler {
             o.put("id", e.id);
             o.put("payload", e.payload == null ? "" : e.payload);
             o.put("t", System.currentTimeMillis());
-            final SharedPreferences taps = taps(context);
+            final SharedPreferences taps = tapHome(context, e.beforeUnlock);
+            if (taps == null) return null;
             final SharedPreferences.Editor edit = taps.edit();
             final Map<String, ?> all = taps.getAll();
             if (all.size() >= MAX_TAPS) {
@@ -585,8 +586,15 @@ public final class ZtAlarms implements MethodChannel.MethodCallHandler {
     }
 
     private static Map<String, Object> takeTap(Context context, String token) {
+        // A tap on an alarm that rang before the first unlock was kept in
+        // device-protected storage; any other in the usual storage.
+        final Map<String, Object> tap = takeTapFrom(tapHome(context, false), token);
+        return tap != null ? tap : takeTapFrom(tapHome(context, true), token);
+    }
+
+    private static Map<String, Object> takeTapFrom(SharedPreferences taps, String token) {
+        if (taps == null) return null;
         try {
-            final SharedPreferences taps = taps(context);
             final String sealed = taps.getString(token, null);
             if (sealed == null) return null;
             taps.edit().remove(token).commit();
@@ -602,8 +610,24 @@ public final class ZtAlarms implements MethodChannel.MethodCallHandler {
         }
     }
 
-    private static SharedPreferences taps(Context context) {
-        return context.getApplicationContext().getSharedPreferences(TAPS, Context.MODE_PRIVATE);
+    /**
+     * Where taps are kept: device-protected storage (Android 7+) for alarms
+     * that may ring before the first unlock, when the usual storage can't be
+     * written; the usual storage otherwise. Null when that storage isn't open.
+     */
+    private static SharedPreferences tapHome(Context context, boolean beforeUnlock) {
+        try {
+            final Context app = context.getApplicationContext();
+            if (beforeUnlock && Build.VERSION.SDK_INT >= 24) {
+                final Context device = app.isDeviceProtectedStorage()
+                        ? app : app.createDeviceProtectedStorageContext();
+                return device.getSharedPreferences(TAPS, Context.MODE_PRIVATE);
+            }
+            if (!ZtAlarmStore.credentialOpen(context)) return null;
+            return app.getSharedPreferences(TAPS, Context.MODE_PRIVATE);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     // ---- Restarts -------------------------------------------------------
