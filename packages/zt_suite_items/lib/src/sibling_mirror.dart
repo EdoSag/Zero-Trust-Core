@@ -57,26 +57,33 @@ class ZtSiblingMirror {
     String reader = 'This app',
     bool writable = false,
   }) async {
-    ZtLocalStore store;
+    // One copy, taken before the first await, serves the store and the
+    // engine, so a caller zeroing its key mid-open can't split them.
+    final key = Uint8List.fromList(appKey);
     try {
-      store = await ZtLocalStore.open(appKey: appKey, path: path);
-    } on LocalStoreUnreadable {
-      await ZtLocalStore.moveAside(path);
-      store = await ZtLocalStore.open(appKey: appKey, path: path);
-    }
-    try {
-      final engine = await ItemSyncEngine.fromVault(
-        appId: appId,
-        appKey: appKey,
-        deviceId: deviceId,
-        store: store,
-        backend:
-            writable ? backend : ReadOnlySyncBackend(backend, reader: reader),
-      );
-      return ZtSiblingMirror(appId: appId, store: store, engine: engine);
-    } on Object {
-      await store.close();
-      rethrow;
+      ZtLocalStore store;
+      try {
+        store = await ZtLocalStore.open(appKey: key, path: path);
+      } on LocalStoreUnreadable {
+        await ZtLocalStore.moveAside(path);
+        store = await ZtLocalStore.open(appKey: key, path: path);
+      }
+      try {
+        final engine = await ItemSyncEngine.fromVault(
+          appId: appId,
+          appKey: key,
+          deviceId: deviceId,
+          store: store,
+          backend:
+              writable ? backend : ReadOnlySyncBackend(backend, reader: reader),
+        );
+        return ZtSiblingMirror(appId: appId, store: store, engine: engine);
+      } on Object {
+        await store.close();
+        rethrow;
+      }
+    } finally {
+      key.fillRange(0, key.length, 0);
     }
   }
 
@@ -91,11 +98,12 @@ class ZtSiblingMirror {
   }
 
   /// Pulls the account's latest. Offline, what's already on this device
-  /// still shows; [lastRefreshOk] says which.
+  /// still shows; [lastRefreshOk] says which. A pull that had to skip rows
+  /// it couldn't verify or open counts as not ok, since the list is short.
   Future<void> refresh() async {
     try {
-      await engine.sync();
-      lastRefreshOk = true;
+      final result = await engine.sync();
+      lastRefreshOk = result.rejected.isEmpty;
     } on Object {
       lastRefreshOk = false;
     }
@@ -107,11 +115,13 @@ class ZtSiblingMirror {
 
   /// The live items now, and again after every change or refresh.
   Stream<List<LocalItem>> watch() async* {
-    yield await read();
+    // Listen first, so a change while the first list is read or waits for
+    // its consumer is kept and shows in the next one.
     final changes = StreamController<void>();
     final a = store.changes.listen((_) => changes.add(null));
     final b = _refreshed.stream.listen((_) => changes.add(null));
     try {
+      yield await read();
       await for (final _ in changes.stream) {
         yield await read();
       }

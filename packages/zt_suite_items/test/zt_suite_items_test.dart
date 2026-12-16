@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -209,6 +210,63 @@ void main() {
       await mirror.refresh();
       expect(mirror.lastRefreshOk, isFalse);
       expect(rows.rows, isEmpty);
+    });
+
+    test('a row it cannot open makes the refresh not ok', () async {
+      await owner.save('ada', {'name': 'Ada'});
+      await owner.sync();
+      final good = rows.rows['contacts/ada']!;
+      // Ada's sealed box and signature under another id: it fails the check.
+      rows.rows['contacts/bad'] = RemoteItem(
+        itemId: 'bad',
+        updatedAt: good.updatedAt,
+        deviceId: good.deviceId,
+        dataBlob: good.dataBlob,
+        signature: good.signature,
+        syncedAt: good.syncedAt!.add(const Duration(microseconds: 1)),
+      );
+
+      final mirror = await openMirror();
+      addTearDown(mirror.close);
+      await mirror.refresh();
+      expect(mirror.lastRefreshOk, isFalse);
+      expect((await mirror.read()).map((i) => i.itemId), ['ada']);
+    });
+
+    test('a key zeroed by its owner mid-open still opens one copy', () async {
+      await owner.save('ada', {'name': 'Ada'});
+      await owner.sync();
+
+      final key = Uint8List.fromList(contactsKey);
+      final opening = ZtSiblingMirror.open(
+        appId: 'contacts',
+        appKey: key,
+        path: '${dir.path}/phone_contacts.db',
+        deviceId: 'phone-app',
+        backend: rows,
+        reader: 'Phone',
+      );
+      key.fillRange(0, key.length, 0);
+      final mirror = await opening;
+      addTearDown(mirror.close);
+      await mirror.refresh();
+      expect(mirror.lastRefreshOk, isTrue);
+      expect((await mirror.read()).map((i) => i.itemId), ['ada']);
+    });
+
+    test('watch keeps a change made while its last list waits', () async {
+      final mirror = await openMirror();
+      addTearDown(mirror.close);
+      final lists = StreamIterator(mirror.watch());
+      addTearDown(lists.cancel);
+      expect(await lists.moveNext(), isTrue);
+      expect(lists.current, isEmpty);
+
+      await mirror.store.put(LocalItem(
+          itemId: 'ada', updatedAt: DateTime.utc(2026), json: {'name': 'Ada'}));
+      expect(
+          await lists.moveNext().timeout(const Duration(seconds: 5)), isTrue);
+      expect(lists.current.map((i) => i.itemId), ['ada']);
     });
 
     test('watch shows each change after a refresh', () async {
