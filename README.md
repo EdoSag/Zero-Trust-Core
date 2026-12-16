@@ -302,6 +302,20 @@ unawaited(ZtEmailLinks.listen(
   intent filter for `https://zerotrust.bz/auth/<appId>/`.
 - On the web it does nothing; the Site URL is used.
 
+Invite links (`https://zerotrust.bz/join/...`: a ZT Family circle, a ZT
+Fitness challenge) usually arrive before the person has unlocked. On
+Android the core keeps them until the app takes them:
+
+```dart
+ZtJoinLinks.instance.arrived.listen((_) => openWaitingInvites());
+// Once unlocked, and on each `arrived`:
+for (final link in await ZtJoinLinks.instance.take()) { ... }
+```
+
+Only `https` links to `zerotrust.bz/join` are kept, each once (a rotation
+doesn't add it again). The app keeps its App Links intent filter for them
+and needs no Android code of its own.
+
 ### Account safety
 
 - **Email confirmation.** With "Confirm email" on in Supabase Auth,
