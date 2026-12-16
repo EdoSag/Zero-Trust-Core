@@ -33,7 +33,7 @@ void main() {
   });
 
   group('settings', () {
-    Widget app() => ProviderScope(
+    Widget app({Locale? locale}) => ProviderScope(
           overrides: [
             accountServiceProvider
                 .overrideWithValue(AccountService(FakeBackend(), params: fast)),
@@ -44,33 +44,84 @@ void main() {
           ],
           child: MaterialApp(
             theme: ZtTheme.light(),
+            locale: locale,
             localizationsDelegates: ZtLanguages.delegates,
             supportedLocales: ZtL10n.supportedLocales,
             home: ZtSettingsPage(onSignedOut: () {}, accountOptional: true),
           ),
         );
 
-    testWidgets('on a tablet the list is centred and readable', (tester) async {
-      await setWindow(tester, const Size(1280, 420));
+    const appearance = 'Appearance and language';
+
+    testWidgets('on a tablet the list is on the left and a group beside it',
+        (tester) async {
+      await setWindow(tester, const Size(1280, 600));
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
-      final row = tester.getRect(find.widgetWithText(ListTile, 'Light'));
-      expect(row.width, lessThanOrEqualTo(ZtLayout.readableWidth + 0.01));
-      expect(row.left, closeTo((1280 - row.width) / 2, 0.5));
-      // Scrolling still works from the margin.
-      await tester.dragFrom(const Offset(40, 300), const Offset(0, -200));
+      final row = tester.getRect(find.widgetWithText(ListTile, appearance));
+      expect(row.left, 0);
+      expect(row.width, ZtLayout.listPaneWidth);
+
+      // A tap shows the group in the second pane; the list stays.
+      await tester.tap(find.widgetWithText(ListTile, appearance));
       await tester.pumpAndSettle();
-      expect(tester.getRect(find.widgetWithText(ListTile, 'Light')).top,
+      final language =
+          tester.getRect(find.widgetWithText(ListTile, 'Language'));
+      expect(language.left, greaterThan(row.right));
+      expect(language.right, lessThanOrEqualTo(1280));
+      expect(language.width, lessThanOrEqualTo(ZtLayout.readableWidth + 0.01));
+      expect(find.byType(BackButton), findsNothing);
+      expect(find.text('Search settings'), findsOneWidget);
+    });
+
+    testWidgets('on a tablet in Hebrew the list is on the right',
+        (tester) async {
+      await setWindow(tester, const Size(1280, 600));
+      await tester.pumpWidget(app(locale: const Locale('he')));
+      await tester.pumpAndSettle();
+      final row = tester.getRect(find.widgetWithText(ListTile, 'מראה ושפה'));
+      expect(row.right, 1280);
+      await tester.tap(find.widgetWithText(ListTile, 'מראה ושפה'));
+      await tester.pumpAndSettle();
+      final language = tester.getRect(find.widgetWithText(ListTile, 'שפה'));
+      expect(language.right, lessThan(row.left));
+    });
+
+    testWidgets('on a small tablet the one list is centred and readable',
+        (tester) async {
+      await setWindow(tester, const Size(820, 300));
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      final row = tester.getRect(find.widgetWithText(ListTile, appearance));
+      expect(row.width, lessThanOrEqualTo(ZtLayout.readableWidth + 0.01));
+      expect(row.left, closeTo((820 - row.width) / 2, 0.5));
+      // Scrolling still works from the margin.
+      await tester.dragFrom(const Offset(20, 200), const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.widgetWithText(ListTile, appearance)).top,
           lessThan(row.top));
     });
 
-    testWidgets('on a phone it uses the whole width', (tester) async {
+    testWidgets('on a phone it uses the whole width, and a group covers it',
+        (tester) async {
       await setWindow(tester, const Size(411, 900));
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
-      final row = tester.getRect(find.widgetWithText(ListTile, 'Light'));
+      final row = tester.getRect(find.widgetWithText(ListTile, appearance));
       expect(row.left, 0);
       expect(row.width, 411);
+
+      await tester.tap(find.widgetWithText(ListTile, appearance));
+      await tester.pumpAndSettle();
+      final language =
+          tester.getRect(find.widgetWithText(ListTile, 'Language'));
+      expect(language.left, 0);
+      expect(language.width, 411);
+      expect(find.text('Search settings'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Search settings'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Language'), findsNothing);
     });
   });
 

@@ -18,6 +18,7 @@ import 'account_lifecycle.dart';
 import 'account_service.dart';
 import 'local_data_mover.dart';
 import 'local_vault.dart';
+import 'zt_email_links.dart';
 
 /// Sign-ins, sign-outs and opened "reset password" links.
 final ztSessionEventsProvider = StreamProvider<AccountSessionEvent>(
@@ -32,16 +33,23 @@ final ztSignedInUserIdProvider = Provider<String?>((ref) {
 
 /// True from the moment a "reset password" email link is opened until
 /// `ZtResetPasswordScreen` finishes ([PasswordRecovery.done]).
+///
+/// Also true when [ZtEmailLinks] accepted a reset link before this was first
+/// read: a link that starts the app can finish signing in before any screen
+/// listens to the session events.
 class PasswordRecovery extends Notifier<bool> {
   @override
   bool build() {
     ref.listen(ztSessionEventsProvider, (_, next) {
       if (next.value == AccountSessionEvent.passwordRecovery) state = true;
     });
-    return false;
+    return ZtEmailLinks.recoveryPending;
   }
 
-  void done() => state = false;
+  void done() {
+    ZtEmailLinks.clearRecovery();
+    state = false;
+  }
 }
 
 final ztPasswordRecoveryProvider =

@@ -7,6 +7,7 @@ Apps built on it: [Notes](https://github.com/EdoSag/Zero-Trust-Notes), [Tasks](h
 [Privacy](https://github.com/EdoSag/Zero-Trust-Privacy),
 [Messages](https://github.com/EdoSag/Zero-Trust-Messages),
 [Wallet](https://github.com/EdoSag/Zero-Trust-Wallet),
+[Files](https://github.com/EdoSag/Zero-Trust-Files),
 and the early [Mail](https://github.com/EdoSag/Zero-Trust-Mail). On the phone
 each is called "ZT <App>"; in stores and on release pages, "Zero-Trust <App>".
 
@@ -27,6 +28,10 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
+| `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
+| `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), one calendar-file (.ics) reader (`IcsFile`) and the public holiday feeds, shared by ZT Calendar, Clock, Phone and Mail (see its README) |
+| `packages/zt_quick_add` | Pure Dart: one reader for a typed line (`parseQuickAdd`: "Lunch with Dana tomorrow at 1" into a title, day, time, length, repeat, place, priority and tags, English and Hebrew) for ZT Calendar and Tasks, and ZT Assist's day, time and length readers (see its README) |
+| `packages/zt_reminders` | Flutter: local reminders (the phone's time zone, the app's notification channels, permission, and a sync that makes the phone's pending reminders match the app's list, one sync at a time) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
@@ -55,16 +60,32 @@ dependencies:
       path: packages/zero_trust_core
       # The full commit of a release tag (a tag can be moved, a commit
       # cannot). Keep the tag in the comment; see CHANGELOG.md.
-      ref: 0123456789abcdef0123456789abcdef01234567  # v1.3.0
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.4.0
 ```
 
 ```dart
 ProviderScope(
   overrides: [ztAppConfigProvider.overrideWithValue(
     const ZtAppConfig(appId: 'notes', displayName: 'Zero-Trust Notes'))],
-  child: MaterialApp(theme: ZtTheme.light(), darkTheme: ZtTheme.dark(), home: ...),
+  child: ZtAppFrame(
+    title: 'ZT Notes',
+    localizationsDelegates: const [AppL10n.delegate],
+    home: const AppGate(),
+  ),
 );
 ```
+
+### The app frame
+
+`ZtAppFrame` is the `MaterialApp` every app draws itself in: the suite's
+theme (`ZtThemeBuilder`: accent, dynamic colour, dark mode), the language
+from Settings (`ztLanguageProvider`, English and Hebrew), the app's own
+strings in front of the suite's, the sign-in hand-off
+(`ZtSignInHandoffScope` around `home`), and auto-lock's touch listener on
+every route. `builder` wraps every route inside that listener, for an app
+that keeps something in step above its screens; `navigatorKey` is for an
+app that pushes a screen from outside the tree. An app with no account
+sets `signInHandoff: false` and `autoLock: false`.
 
 ### Shared screens
 
@@ -72,16 +93,76 @@ ProviderScope(
 `ZtForgotPasswordScreen`, `ZtResetPasswordScreen` and `ZtSettingsPage` are the
 same in every app. Each auth screen hands back an `UnlockResult`; pass its
 `dek` to `vaultControllerProvider.notifier.unlock`, and when
-`newRecoveryKey` is set, show `ZtRecoveryKeyScreen` first. Apps add their own
-settings rows through `ZtSettingsPage(appSection: [...], backupSection: [...])`.
+`newRecoveryKey` is set, show `ZtRecoveryKeyScreen` first.
+
+### Settings
+
+`ZtSettingsPage` is a short home, the same shape in every app: a search
+box, the account card, the app's own groups, then the shared groups
+(Security and privacy, Appearance and language, Backup, import and export,
+About and help, Other Zero-Trust apps). Each row shows its current state in
+one line and opens a page of its own; on a tablet or desktop window the
+page shows beside the list. Delete account is the last row of the Account
+page.
+
+An app sorts its settings into groups by subject and passes them in
+`build`, so the rows follow its state:
+
+```dart
+ZtSettingsPage(
+  onSignedOut: ...,
+  groups: [
+    ZtSettingsGroup(
+      id: 'downloads',
+      icon: Icons.download_outlined,
+      title: l.downloads,
+      summary: s.wifiOnly ? l.wifiOnly : l.anyNetwork, // the line on the home
+      rows: [
+        ZtSettingsRow(
+          title: l.downloadWifiOnly,          // what search shows and matches
+          keywords: l.kwDownloads.split(' '), // extra words, translated
+          child: SwitchListTile(...),
+        ),
+        // A list tile with a Text title: title and subtitle are read from it.
+        ZtSettingsRow.tile(ListTile(title: Text(l.saveDownloadsTo), ...)),
+        ZtSettingsRow.header(l.advanced),     // splits a long page
+        ZtSettingsRow.plain(...),             // shown, not searched
+        // Kept in the app's own menu, but people look for it here:
+        // on no page, found by search, and the result opens it.
+        ZtSettingsRow.elsewhere(title: l.downloadedFiles, onOpen: ...),
+      ],
+    ),
+  ],
+  backupRows: [...], // the app's imports and exports, on the Backup page
+)
+```
+
+Rules that keep the apps alike: two to seven groups; about seven rows on a
+page, rarely used ones under an "Advanced" header; the names
+"Notifications", "Home screen widget", "Connected apps" and "Import" for
+groups that repeat across apps; lists a person manages (templates,
+folders, blocked numbers) belong in the app's own menu, not in settings.
+An app with five or fewer settings marks its one group `inline: true`, and
+the rows show on the home itself under the app's name.
+
+The search box finds every `ZtSettingsRow` (the shared ones and the
+app's) by title, subtitle, `keywords` and group name, opens the group and
+flashes the row. `ztSearchSettings` is the matching, for tests.
+
+`appSection` and `backupSection` (plain lists of widgets) still work: the
+first shows on the home under the app's name, the second on the Backup
+page. Search does not find those rows.
 
 `ZtOnboardingScreen` (privacy promise, recovery key, biometrics) runs once
 before the first sign-in; `ztOnboardingSeenProvider` says whether it has.
 `ZtSignInScreen(offerBiometrics: true)` offers fingerprint or face unlock
 right after signing in, without asking for the password again.
 
-Settings links: `privacyPolicyUrl`, `termsUrl` and `supportUrl` (all opened
-through `onOpenUrl`); "Open-source licences" is always there.
+Settings links: `privacyPolicyUrl`, `termsUrl` and `supportUrl`; "Open-source
+licences" is always there. The links open in the browser (or the app that
+handles them, such as mail for a `mailto:` link) through
+`ztOpenExternalUrlProvider`; pass `onOpenUrl` only to open them another way.
+`ZtPlansScreen` opens its terms link the same way.
 `onDataExported` adds "Export my data": a decrypted ZIP of every item and
 attachment (`ZtDataExporter`), handed to the app to share.
 
@@ -110,6 +191,32 @@ The app's own strings go in its own `lib/l10n/app_en.arb` and `app_he.arb`
 `TextDirection.ltr` fields. Loading a language also sets
 `Intl.defaultLocale`, so `DateFormat` and `NumberFormat` follow it.
 
+### Starting the app
+
+`ztRunApp` is the whole of an app's `main()`. It runs `beforeStart` (load
+`.env`, open a channel that must come first), loads the language picked in
+Settings so the first frame is already in it, connects to the account
+server, starts `ZtEmailLinks` with the app's own `linkHandlers` before the
+first screen, runs `prepare` (set-up that may return more overrides), and
+calls `runApp` with the app's config and overrides.
+
+```dart
+Future<void> main() => ztRunApp(
+      config: filesAppConfig,
+      beforeStart: () => dotenv.load(fileName: '.env'),
+      server: () => ZtServer.fromEnv(dotenv.env),
+      app: const ZeroTrustFilesApp(),
+    );
+```
+
+An app with no account (ZT Weather, Doctor) passes no `server`; the account
+backend is then `ZtNoAccountBackend` and no link listener starts. An app that
+works signed out (ZT Clock, Gallery) sets `needsServer: false`, so a missing
+`.env` or an unreachable server still opens the app. `onStartupError` shows a
+screen in place of the app when the start fails (ZT Tasks).
+`ZtServer.fromEnv` reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` and names
+the one that is missing; `headers` adds headers to every request.
+
 ### Without an account (local vault)
 
 An app can let people use it with no account at all. The data then lives
@@ -118,8 +225,8 @@ is made on the device and kept in its key store:
 
 ```dart
 home: ZtAccountGate(
-  emailRedirectTo: EmailLinks.confirmed,
-  passwordResetRedirectTo: EmailLinks.passwordReset,
+  emailRedirectTo: ZtEmailLinks.confirmed,
+  passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('notes'),
   home: (_) => const NotesHome(),
 ),
 ```
@@ -142,6 +249,22 @@ passes `allowLocal: false`.
   data unless it was exported or moved into an account. Settings says so.
 - Apps with key-derived item ids, or that want to merge on a clash,
   override `ztLocalMoveProvider`.
+
+### When the account is not the way in
+
+Two more shapes of `ZtAccountGate`:
+
+- **The app works signed out** (ZT Gallery, Clock): pass `signedOutHome`.
+  While nobody is signed in and nothing is kept on the device, the gate
+  shows it instead of the sign-in screen. A "Sign in" row there calls
+  `ref.read(ztWantsSignInProvider.notifier).ask()`; the sign-in screen
+  then has a close button that comes back. Signed in but locked still asks
+  to unlock.
+- **The account sits on its own page** (ZT Camera, Keyboard): push a page
+  holding the gate, with `onClose` to pop it and `popOnLock: false`. The
+  sign-in and unlock screens get a close button, and a lock no longer pops
+  every page, which would close the gate's own page; the app closes its
+  other pages itself.
 
 ### Unlock: offline and biometrics
 
@@ -216,6 +339,47 @@ on phones with a screen lock, and is dropped if the screen lock is removed.
 the kept key. The default and every other choice behave as before; apps need
 no code change beyond moving their core pin.
 
+### Links in account emails
+
+`ZtEmailLinks` is the one listener for the links in account emails. Call it
+once at startup, after `Supabase.initialize`:
+
+```dart
+unawaited(ZtEmailLinks.listen(
+  // Optional: the app's own links (invites, otpauth), in order, until one
+  // returns true.
+  handlers: [ChatInviteLinks.take],
+));
+```
+
+- A password-reset link (`https://zerotrust.bz/auth/<appId>/#token_hash=…&type=recovery`)
+  signs in for recovery, and `ZtAccountGate` then shows the reset-password
+  screen. A link that starts the app can finish this before any screen
+  listens; `ztPasswordRecoveryProvider` still sees it
+  (`ZtEmailLinks.recoveryPending`), so apps need no recovery provider of
+  their own.
+- Only `https` links to `zerotrust.bz/auth/` count; a badly encoded link is
+  ignored. The same link arriving twice (start and stream) is used once,
+  and a link that failed to sign in (no connection) works when opened again.
+- `ZtEmailLinks.passwordResetFor(appId)` and `ZtEmailLinks.confirmed` are
+  the addresses to pass to `ZtAccountGate`. The app keeps its App Links
+  intent filter for `https://zerotrust.bz/auth/<appId>/`.
+- On the web it does nothing; the Site URL is used.
+
+Invite links (`https://zerotrust.bz/join/...`: a ZT Family circle, a ZT
+Fitness challenge) usually arrive before the person has unlocked. On
+Android the core keeps them until the app takes them:
+
+```dart
+ZtJoinLinks.instance.arrived.listen((_) => openWaitingInvites());
+// Once unlocked, and on each `arrived`:
+for (final link in await ZtJoinLinks.instance.take()) { ... }
+```
+
+Only `https` links to `zerotrust.bz/join` are kept, each once (a rotation
+doesn't add it again). The app keeps its App Links intent filter for them
+and needs no Android code of its own.
+
 ### Account safety
 
 - **Email confirmation.** With "Confirm email" on in Supabase Auth,
@@ -245,6 +409,25 @@ pre-core accounts can't upgrade.
 The same migration guards `profiles`: key material can't be erased or
 downgraded, and every replaced key row is kept in `profile_key_history`
 (owner read-only, newest 50) so a bad write can be rolled back.
+
+### Opening the app's store after unlock
+
+Most apps open their own store when the vault unlocks, and show their home
+only once it is open. `ZtOpeningHome` does that: a spinner (or the app's own
+`loading` screen) while it opens, then `home`. If opening fails, it says why
+with a Try again button that opens it again. A vault that locks while the
+store is opening is not a failure; the gate takes over.
+
+```dart
+ZtAccountGate(
+  home: (_) => ZtOpeningHome(
+    opening: vaultRepositoryProvider, // any FutureProvider
+    errorText: (context, error) =>
+        context.l10n.cantOpenContacts(ztErrorMessage(error)),
+    home: (_) => const HomePage(),
+  ),
+)
+```
 
 ### Sync
 
@@ -320,6 +503,20 @@ notes.watch(store);                     // Stream<List<Note>>
 await notes.save(sync, store, note);    // synced to every device
 await notes.newerItems(store);          // "Update the app to see N items"
 ```
+
+For a provider, `ztWatchCollection(ref, notes)` watches the unlocked vault's
+store (one read on a test's in-memory store, which reports no changes);
+`notes.watchAny(store)` does the same for a store in hand.
+
+An item that is one per name (a day's totals, a call in the history) needs
+the same id on every device without showing the name to the server:
+`ZtItemIds.keyed(idKey, 'day:2026-11-09')`, with the key from
+`ZtItemIds.deriveKey(appKey, 'zt/<app>/item-id/v1')`. A plain hash of the
+name would let the server test guesses.
+
+For simple questions and notices, `ztConfirm(context, title:, body:,
+action:, destructive:)` and `ztShowSnack(context, text)` look the same in
+every app.
 
 ### Sharing between Zero-Trust users (shared spaces)
 
@@ -420,6 +617,163 @@ remembered in the account's own store (`ztSharingNameProvider`). Text comes
 from `ZtSharingStrings` (English and Hebrew, by the app's locale); the app's
 name comes from `ZtAppConfig.displayName`.
 
+### Reading another app's items (`packages/zt_suite_items`)
+
+Some apps show a sibling's items: ZT Phone and ZT Messages read ZT Contacts,
+ZT Quests reads ZT Tasks, ZT Calendar reads Notes, Tasks and Contacts. The
+package does the part every one of them repeated: derive the sibling's key at
+unlock and zero it on lock, keep a separate encrypted copy of its items
+(`<reader>_<app>`, such as `phone_contacts`, so the copy already on a phone
+carries over), keep it up to date, and make sure the reader never uploads to
+the sibling. Pin it to the same commit as `zero_trust_core`:
+
+```yaml
+zt_suite_items:
+  git: { url: https://github.com/EdoSag/Zero-Trust-Core.git, path: packages/zt_suite_items, ref: <sha> }
+```
+
+```dart
+final contactsKeyProvider =
+    NotifierProvider<ZtSiblingKeys, Map<String, Uint8List>>(
+        () => ZtSiblingKeys({'contacts'}));
+
+// Where the app unlocks its own vault, with the account key:
+await ref.read(contactsKeyProvider.notifier).deriveFrom(dek);
+
+final contactsMirrorProvider = FutureProvider<ZtSiblingMirror>((ref) =>
+    openSiblingMirror(ref,
+        reader: 'phone',
+        appId: 'contacts',
+        key: ref.watch(contactsKeyProvider)['contacts']));
+
+final mirror = await ref.watch(contactsMirrorProvider.future);
+mirror.watch();        // the live items, again after every change
+mirror.lastRefreshOk;  // null until the first pull, then true or false
+```
+
+The engine runs on a `ReadOnlySyncBackend`, so an upload throws instead of
+reaching the account. `writable: true` is only for an app that writes the
+sibling's items itself (ZT Calendar creating a note). A copy the key can't
+read is moved aside and pulled again; deleting it loses nothing.
+
+The items themselves have typed readers, so every app reads a sibling's JSON
+the same way (and keeps reading it when a newer version adds fields):
+
+| Reader | Items | Notes |
+| --- | --- | --- |
+| `SuiteTask`, `SuiteTaskList` | ZT Tasks | `isLive` leaves out archived and trashed tasks; `hasTime`; `newJson` and `completedJson` write what ZT Tasks writes |
+| `SuiteNote` | ZT Notes | `isLive` leaves out archived, locked and trashed notes; `newJson` |
+| `SuiteContact` | ZT Contacts | one naming rule (display name, first and last, company, email, phone); trashed contacts skipped; birthdays with or without a year |
+| `SuiteEvent`, `SuiteEvents.between` | ZT Calendar | repeating events expand in their own time zone, keep all-day lengths in days, and leave out changed occurrences; `RecurrenceRule` is ZT Calendar's, from `packages/zt_recurrence` (re-exported) |
+| `CameraMedia`, `CameraAlbum` | ZT Camera vault backup | with `cameraMediaCollection` and `cameraAlbumCollection` |
+
+```dart
+final tasks = [
+  for (final i in await mirror.read())
+    if (SuiteTask.fromItem(i.itemId, i.json) case final t? when t.isLive) t,
+];
+final title = task.displayTitle(l10n.untitledTask); // the reader's language
+final week = SuiteEvents.between(events, now, now.add(const Duration(days: 7)));
+```
+
+### Alarms and background jobs (Android)
+
+`ZtAlarms` sets exact alarms by the app's own id. They fire while the app is
+closed or locked and come back after a restart or an app update: the core
+keeps each one on the phone, encrypted with a Keystore key, and sets it
+again. When one fires it does what the app chose:
+
+```dart
+await ZtAlarms.instance.schedule(ZtAlarm(
+  id: callBack.id,
+  at: callBack.at,
+  payload: callBack.id,
+  action: ZtAlarmAction.notify(ZtNotification(
+    channelId: 'call_backs',              // the app's own ids, unchanged
+    channelName: l10n.callBackChannel,
+    id: 5000 + (ZtAlarms.javaHashCode(callBack.id) & 0xffff),
+    title: l10n.callBackReminder(name),
+    publicTitle: l10n.callBackChannel,    // all the lock screen shows
+    importance: ZtNotificationImportance.high,
+    category: ZtNotificationCategory.reminder,
+  )),
+));
+ZtAlarms.instance.opened.listen((_) async {
+  for (final tap in await ZtAlarms.instance.takeOpened()) { ... }
+});
+```
+
+- `ZtAlarmAction.notify` posts a notification (with up to three buttons
+  that broadcast to the app's own receivers); `ZtAlarmAction.broadcast`
+  sends the app's own action to the app's own receiver, for work that must
+  happen in Android code at once (send the text, start ringing);
+  `ZtAlarmAction.runDart` runs a Dart entrypoint in the background (see
+  below). A running app also hears every alarm on `fired`.
+- `timing`: `exact` (on the minute once "Alarms & reminders" is allowed,
+  otherwise a few minutes late at most), `alarmClock` (Android's alarm
+  clock API, shown as the next alarm) or `inexact`. `exactState()`,
+  `openExactSettings()` and `markExactAsked()` ask for "Alarms & reminders"
+  once, as ZT Phone does. An alarm whose time passed while the phone was
+  off fires right after the restart; `fired` and the broadcast carry both
+  times, so the app decides what a late alarm still does.
+- `beforeUnlock: true` keeps the alarm in device-protected storage, so it
+  rings before the first unlock after a restart (ZT Clock).
+- `cancel(id)`, `cancelAll()` (signing out) and `list()`.
+  `setRestartReceiver` names an app receiver that hears each restart, for
+  an app that also works out alarms of its own.
+
+`ZtJobs` runs a Dart entrypoint once or every so often when its conditions
+hold, on Android's JobScheduler (no WorkManager in every app):
+
+```dart
+await ZtJobs.instance.schedule(const ZtJob.periodic(
+  name: 'zt_mail_new_mail_check', entrypoint: 'newMailCheck',
+  every: Duration(minutes: 15),
+  constraints: ZtJobConstraints(network: ZtJobNetwork.connected),
+  backoff: ZtJobBackoff.linear, backoffDelay: Duration(minutes: 15),
+));
+
+@pragma('vm:entry-point')            // in lib/main.dart
+Future<void> newMailCheck() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  try {
+    final run = await ZtBackground.instance.run();
+    ...
+    await ZtBackground.instance.notify(ZtNotification(...));
+  } finally {
+    await ZtBackground.instance.finish();   // or finish(retry: true)
+  }
+}
+```
+
+`ZtExistingJob.keep` (the default for a periodic job) leaves a waiting job
+alone, so opening the app doesn't push it back; `ZtJob.once` replaces. A
+run ends at `finish` or after its `timeout` (at most 9 minutes). Android
+code the background needs (an app's own channels) is set up with
+`ZtBackgroundEngine.setSetup(...)` in the app's `Application.onCreate`.
+
+**Permissions.** The core's manifest adds no permission, so an app that
+doesn't use alarms or jobs is unchanged; its new receivers are off until
+the app sets its first alarm. An app that uses them declares, in its own
+`AndroidManifest.xml`:
+
+- `RECEIVE_BOOT_COMPLETED`: alarms come back after a restart, and jobs are
+  kept over one. Without it, alarms come back when the app is next opened
+  and jobs must be scheduled again then.
+- `SCHEDULE_EXACT_ALARM` (asked of the person on Android 12+, as ZT Phone
+  and Messages do) or `USE_EXACT_ALARM` (alarm clock and calendar apps
+  only, as ZT Clock does): alarms on the minute.
+- `POST_NOTIFICATIONS`, and `USE_FULL_SCREEN_INTENT` for `fullScreen`.
+
+A notification icon named in `smallIcon` is found by name, so keep it from
+resource shrinking (`tools:keep="@drawable/ic_notification"` in
+`res/raw/keep.xml`). The extras an app's receiver reads are
+`bz.zerotrust.extra.ALARM_ID`, `ALARM_PAYLOAD`, `ALARM_AT`,
+`ALARM_FIRED_AT`, `ALARM_NOTIFICATION_ID`, `ALARM_BUTTON` and
+`ALARM_RESTART_REASON` (`ZtAlarms.EXTRA_*` in Java). Job ids are taken
+from 0x5A540000 to 0x5A54FFFF.
+
 ### Place reminders (`packages/zt_places`)
 
 "Remind me when I arrive at / leave a place", watched by the phone itself
@@ -442,6 +796,31 @@ await places.collect();                         // on unlock and resume
 
 Keep reminders and "My places" in the app's own encrypted store and pass
 the full list to `sync` whenever it changes. iOS is not built yet.
+
+### Reminders (`packages/zt_reminders`)
+
+The local notifications part every reminding app repeated, on
+flutter_local_notifications 23: `initialize` sets the phone's time zone
+once and keeps the tap that launched the app, `createChannels` takes the
+app's own channel ids and names, `requestPermission` asks for notifications
+(and exact alarms when wanted), and `sync` makes the phone's pending
+reminders exactly the app's list, one sync at a time, with sign-out
+(`cancelAll`) stopping a running one. A separate package, so only apps that
+remind carry the plugin.
+
+```dart
+final reminders = ZtReminders.forThisPlatform(); // ZtMemoryNotifications in tests
+await reminders.sync([
+  ZtReminder.at(id: ztReminderId(key), at: due, title: title,
+      payload: noteId, channel: noteChannel, exact: true),
+  ZtReminder.repeating(id: 1010, repeat: const ZtRepeat.daily(22, 0),
+      title: l.bedtimeSoon, channel: sleepChannel),
+]);
+for (final tap in reminders.takeTaps()) { /* tap.payload, tap.action */ }
+```
+
+Notification ids and channel ids stay the app's own; see the package's
+README for moving an app.
 
 ### Ask ZT Assist (`packages/zt_assist`)
 
@@ -611,8 +990,8 @@ Android) check for a newer release themselves; store builds never do.
 `ZtThemeBuilder` gives every app the same theme: brand indigo, the app's
 accent from `ZtSuite`, remembered light/dark/system, and optional wallpaper
 colours. `ZtBrandMark(app: ZtSuite.notes)` is the app mark; `ZtSpacing` the
-spacing steps. Settings shows "How your data is protected" and, with
-`onOpenUrl`, the other Zero-Trust apps.
+spacing steps. Settings shows "How your data is protected" and the other
+Zero-Trust apps (`showOtherApps`).
 
 ### Tablets and foldables (S-11)
 
@@ -744,11 +1123,21 @@ Android widgets in every app use the shared look in
 
 ## Tests
 
+An app's own tests use the core's fakes from
+`package:zero_trust_core/testing.dart`: `FakeAccountBackend` (the account
+server in memory; `FakeAccountBackendWithEvents` also reports sign-ins and
+sign-outs), `FakeSyncBackend` (`vault_items` in memory, with the server's
+guards) and `fastKdf`. Import it only from `test/`.
+
 ```bash
 (cd packages/zt_crypto && dart pub get && dart test)
 (cd packages/zt_scheduler && dart pub get && dart test)
+(cd packages/zt_recurrence && dart pub get && dart test)
+(cd packages/zt_quick_add && dart pub get && dart test)
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
+(cd packages/zt_suite_items && flutter pub get && flutter test)
+(cd packages/zt_reminders && flutter pub get && flutter test)
 # Database: every migration plus the guard tests, on a plain Postgres 16
 (cd supabase && psql -v ON_ERROR_STOP=1 -f tests/00_supabase_stub.sql \
   $(for f in migrations/*.sql; do echo -f "$f"; done) -f tests/key_guard_test.sql \
@@ -775,6 +1164,14 @@ derivation and sign-in fails.
   [zerotrust.bz/security](https://zerotrust.bz/security/).
 - [Privacy policy](https://zerotrust.bz/privacy/) and
   [terms](https://zerotrust.bz/terms/).
+
+## Support the project
+
+The Zero-Trust apps are free and open source, built by one developer. If they're
+useful to you, you can sponsor the work on
+[GitHub Sponsors](https://github.com/sponsors/EdoSag), once or every month.
+Sponsoring is a thank-you, not a purchase: it doesn't unlock features or change
+your account. More on [zerotrust.bz/support](https://zerotrust.bz/support/#sponsor).
 
 ## License
 

@@ -4,6 +4,332 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## 1.4.0
+
+Most of what every app wrote for itself now lives in the core: one startup
+call and app frame, settings grouped with search, links from account emails
+and invites, reading other apps' items, repeating-event rules, a calendar-file
+reader, quick add, reminders, and exact alarms and background jobs on Android.
+Nothing changes for an app until it moves to a new piece; the upgrade notes
+below are each optional. Two things touch every app that updates its pin: its
+settings screen tests must open the settings group before looking for a shared
+row, and its merged manifest gains one exported `<provider>`
+(`bz.zerotrust.core.ZtStatusProvider`).
+
+- **Exact alarms and background jobs on Android** (`ZtAlarms`, `ZtJobs`,
+  `ZtBackground`). `ZtAlarms` sets, cancels and lists alarms by the app's
+  own id; when one fires it posts the app's notification, sends the app's
+  own action to the app's own receiver, or runs a Dart entrypoint. The
+  core keeps each alarm on the phone, sealed with a Keystore key (as ZT
+  Phone and Messages keep theirs), and sets it again after a restart, an
+  update, a clock change or "Alarms & reminders" being allowed, and when
+  the app opens. Without "Alarms & reminders" an exact alarm is set to be
+  allowed while the phone dozes, a few minutes late at most, as in ZT
+  Phone, Messages and Clock; `alarmClock` uses Android's alarm clock API
+  and `beforeUnlock` rings before the first unlock, as ZT Clock does.
+  `ZtJobs` runs a Dart entrypoint once or periodically with conditions
+  (connection, battery not low, charging, idle), back-off and a timeout,
+  on Android's JobScheduler; `ZtBackground` is the entrypoint's side
+  (what the run is, post a notification, finish or retry). This is what ZT
+  Mail and Privacy each built on WorkManager, without adding WorkManager
+  (and its start-up work and merged permissions) to every app.
+  `ZtNotification` describes the notifications of both, with the app's
+  own channel and notification ids.
+  **Permissions:** none. The core's manifest gains two receivers that are
+  off until the app sets its first alarm, the alarm receiver and the job
+  service, none exported; an app that doesn't call the new API behaves as
+  before and its permission list doesn't change. An app that uses them
+  declares what it needs in its own manifest: `RECEIVE_BOOT_COMPLETED`
+  (back after a restart), `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`
+  (on the minute), `POST_NOTIFICATIONS`, `USE_FULL_SCREEN_INTENT`.
+  **Upgrade notes:** optional; an app builds unchanged. To move (later,
+  per app): ZT Phone, Messages and Clock replace their AlarmManager,
+  restart receiver and store with `ZtAlarms.schedule` (passing their own
+  channel ids, notification ids and action names; `ZtAlarms.javaHashCode`
+  keeps ids worked out in Kotlin), and keep the permissions they declare.
+  Alarms set by the old code must be set again through `ZtAlarms` once
+  (the core can't read the app's old store). ZT Mail and Privacy schedule
+  their entrypoints with `ZtJobs`, call `ZtBackground` instead of their
+  `zt_mail/notify` and `zt_privacy/daily` channels, cancel their old
+  WorkManager work once, and declare `RECEIVE_BOOT_COMPLETED` (WorkManager
+  added it for them before).
+- **One quick-add reader for a typed line** (new pure-Dart package
+  `packages/zt_quick_add`). `parseQuickAdd` reads "Lunch with Dana
+  tomorrow at 1" or "להתקשר לאמא מחר ב-18:00" into a `QuickAdd`: title,
+  start and end (or a task's `due`), length, `RecurrenceRule`, place, and
+  for tasks a `Priority` and tags. It is ZT Calendar's and ZT Tasks'
+  readers made one, with both apps' tests; where they read a line
+  differently the safer reading is kept (listed in its README). ZT
+  Assist's `findDay`, `findTime` and `findLength` move in beside it
+  unchanged, with Assist's tests.
+  **Upgrade notes:** optional; an app builds unchanged. To move: ZT
+  Calendar calls `parseQuickAdd(..., readTags: false)` and reads
+  `minutes` where it read `lengthMinutes`; ZT Tasks calls
+  `parseQuickAdd(..., readPlace: false)` and maps `rule` and `priority` to
+  its own types; ZT Assist imports the readers from here and deletes
+  `lib/actions/words.dart`. A few lines read differently from before in
+  Calendar (a short weekday like "sun" needs "on", a weekday is never
+  today, "next friday" skips this week, "1.5" and "13.30" stay text) and
+  in Tasks (a range like "1-2pm" is read, "tonight 9pm" is 21:00).
+
+- **One calendar-file reader and one holiday feed list** (in
+  `packages/zt_recurrence`). `IcsFile.parse` reads an .ics export, feed
+  or emailed invite into `IcsEvent`s (with `IcsTime`, `IcsPerson`,
+  `IcsAlarm`, `IcsZone`), and `icsLines`, `icsText`, `icsEscape`,
+  `icsParam` and `icsFold` are the line layer for reading and writing. It
+  replaces ZT Calendar's `lib/ics/ics.dart` reader, ZT Mail's
+  `lib/suite/invite.dart` reader and ZT Clock's holiday parser, taking the
+  strictest handling of each case: escapes in one pass, zone names from
+  the database (with Outlook's and Thunderbird's forms) and then from the
+  file's own VTIMEZONE, alarm lines kept apart from the event's, days that
+  don't exist refused. `HolidayFeed.all` is the feed list Calendar and
+  Clock both carried, and `Holiday.parseAll` Clock's reading of a feed
+  into days off, with the same stored keys.
+  **Upgrade notes:** optional; an app builds unchanged. To move: Calendar,
+  Mail and Clock map `IcsFile` events to their own models and delete their
+  readers; Calendar and Clock use `HolidayFeed.all` (Clock: `uri` where it
+  used `url`). ZT Mail now reads a zone the invite doesn't describe but the
+  database knows (`Asia/Jerusalem`) in that zone, where it showed the
+  written time.
+
+- **Repeating-event rules in their own pure-Dart package**
+  (`packages/zt_recurrence`). `RecurrenceRule`, `Frequency` and
+  `WeekdayNum` move out of zt_suite_items, which now depends on the new
+  package and re-exports it, so every import keeps working. It is ZT
+  Calendar's copy with ZT Phone's way of starting near the range asked for:
+  two periods short instead of one, whole weeks counted from the start so
+  the week's first day can't push it too far, and the step cap counted from
+  where it starts, so a daily series from centuries back still reaches
+  today. The dates are the same as before; a fixed set of rules from the
+  Calendar, Clock and Phone tests checks them.
+  **Upgrade notes:** optional; an app builds unchanged. To move: ZT
+  Calendar, Clock and Phone can delete their own `recurrence.dart` and
+  import `package:zt_recurrence/zt_recurrence.dart` (or zt_suite_items).
+- **One reminders package** (`zt_reminders`, new). Calendar, Contacts,
+  Fitness, Meds, Notes, Quests, Tasks, Time and Wallet each wrap
+  flutter_local_notifications themselves, on three majors. `ZtReminders`
+  does what they repeat, on version 23: it sets the phone's time zone once
+  (only Tasks did; Fitness repeated its reminders on UTC), creates the
+  app's channels from the ids and names it passes, asks for permission
+  (and exact alarms when wanted), and `sync` makes the phone's pending
+  reminders match the app's list with the guard only Meds and Wallet had:
+  one sync at a time, and a sign-out stops a running sync before it sets
+  anything more. It also sets a reminder again when only its time moved.
+  Repeating reminders (`ZtRepeat.daily`, `ZtRepeat.weekly`) keep their
+  wall-clock time across daylight saving. Taps, the launching one first,
+  wait for the unlocked app. `ztReminderId` is the FNV-1a id four apps
+  share; `ZtMemoryNotifications` stands in for tests and desktop.
+  **Upgrade notes:** optional; an app builds unchanged. To move: add the
+  package, keep every notification id and channel id exactly as the app
+  builds them, pass the full wanted list to `sync`, and delete the app's
+  wrapper and its own `initializeTimeZones` calls (see the package's
+  README). Pilots: Meds and Fitness.
+
+- **Settings links open without the app passing an opener.** Every app
+  passed the same `onOpenUrl: (url) => launchUrl(url, mode:
+  LaunchMode.externalApplication)`. `ZtSettingsPage` and `ZtPlansScreen` now
+  do that themselves through `ztOpenExternalUrlProvider` when `onOpenUrl` is
+  null, so help, privacy, terms, the other apps and the sponsor row show in
+  every app. This turns on the links in ZT Messages' web settings, which
+  passed no opener and so showed none.
+  **Upgrade notes:** optional; an app builds unchanged. To move: drop
+  `onOpenUrl` from `ZtSettingsPage` and `ZtPlansScreen`, and the
+  `url_launcher` import if nothing else uses it. An app that wants the links
+  hidden can no longer leave out `onOpenUrl` for that; none does today.
+
+- **One screen behind the unlock while the app's store opens**
+  (`ZtOpeningHome`). Contacts, Notes, Tasks and Fitness each carry the same
+  screen: a spinner, the error with a Try again button, then the home. It
+  now takes the provider that opens the store, the app's own error words
+  and, if it wants one, its own loading screen. The button is off while a
+  new try is running. Core gains the `tryAgain` string (English and Hebrew).
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  the `switch` on the store provider in the app's gate with
+  `ZtOpeningHome(opening: ..., errorText: ..., home: ...)`. Keep the app's
+  own `tryAgain` string if other screens use it.
+
+- **`ZtAccountGate` for apps where the account is optional or on its own
+  page.** `signedOutHome` opens the app signed out and shows the sign-in
+  screen, with a close button, once `ztWantsSignInProvider` asks for it
+  (ZT Gallery, Clock). `onClose` puts a close button on the sign-in and
+  unlock screens, and `popOnLock: false` stops a lock from popping the page
+  that holds the gate (ZT Camera, Keyboard). ZT Wallet's gate needs nothing
+  new: `allowLocal: false` and `onSignedOut` cover it.
+  **Upgrade notes:** optional; the defaults behave as before. ZT Clock's
+  silent first-run vault on this phone is not covered yet; it keeps its own
+  gate until its pilot.
+- **One startup call** (`ztRunApp`). It replaces the body of each app's
+  `main()`: `beforeStart`, the language from Settings, the account server
+  (`ZtServer`, `ZtServer.fromEnv`), `ZtEmailLinks` with the app's
+  `linkHandlers`, `prepare` for set-up that returns overrides, then
+  `runApp` with the app's config. The language now always loads before the
+  server, as ZT Family, Meds and Browser already do; it only reads this
+  phone's settings. No `server` means no account: `ZtNoAccountBackend`
+  replaces the `NoAccountBackend` that ZT Weather, Doctor and Clock each
+  carry. `needsServer: false` starts an app that works signed out without
+  its server (ZT Clock, Gallery); `onStartupError` shows a screen when the
+  start fails (ZT Tasks).
+  **Upgrade notes:** optional; an app builds unchanged. To move: make
+  `main()` one `ztRunApp(...)` call, put work that must come first in
+  `beforeStart` and the rest in `prepare`, and delete the app's own
+  `NoAccountBackend`. Use `publishableKey` (`fromEnv` does); ZT Contacts and
+  Tasks still pass the old `anonKey` name.
+- **One app frame** (`ZtAppFrame`). It replaces the `ZtThemeBuilder` →
+  `MaterialApp` block in each app's `main.dart`: theme, language, the app's
+  strings in front of the suite's, the sign-in hand-off around `home`, and
+  auto-lock's touch listener on every route. `builder`, `navigatorKey` and
+  `debugShowCheckedModeBanner` cover what ZT Notes, Fitness, Messages,
+  Phone and Camera add; `signInHandoff: false` and `autoLock: false` are for
+  an app with no account (ZT Weather, Doctor). The touch listener now also
+  counts a touch on a part of the screen that nothing draws on, as ZT Tasks'
+  does.
+  **Upgrade notes:** optional; an app builds unchanged. To move: return
+  `ZtAppFrame(title: ..., localizationsDelegates: [AppL10n.delegate],
+  home: ...)` from the app widget and delete its `ZtThemeBuilder`,
+  `MaterialApp` and `Listener`.
+- **Invite links are kept by the core** (`ZtJoinLinks`). On Android the
+  core's plugin keeps the `https://zerotrust.bz/join/...` links the app was
+  opened with until the unlocked app takes them, as the `zt_<app>/links`
+  channel in ZT Family, Fitness, Meds and Tasks did, with a stricter check
+  (only `https`, only `/join` and below) and a cap of 8 waiting links. The
+  intent is no longer cleared to mark a link as taken, so `app_links` (and
+  `ZtEmailLinks`) still see it.
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  `IncomingLinks.instance` with `ZtJoinLinks.instance`, delete
+  `lib/platform/links.dart` and the links channel and `handleLink` from
+  `MainActivity`. Keep the App Links intent filter.
+- **One listener for the links in account emails** (`ZtEmailLinks`). It
+  replaces the `email_links.dart` / `incoming_links.dart` each app carries.
+  It takes the strictest of the app copies (ZT Keyboard's): only `https`
+  links to `zerotrust.bz/auth/` count, a badly encoded link is ignored, the
+  same link is used once, and a link that failed to sign in for lack of a
+  connection works when opened again. `handlers` take an app's other links
+  (invites, `otpauth`). `ztPasswordRecoveryProvider` now also sees a reset
+  link that finished signing in before any screen listened, the timing
+  problem that ZT Home, Mail, Camera, Keyboard, Wallet, Clock and Gallery
+  each worked around in their own way.
+  **Upgrade notes:** optional; an app builds unchanged. To move: call
+  `ZtEmailLinks.listen(handlers: [...])` instead of `EmailLinks.listen()`,
+  pass `ZtEmailLinks.confirmed` and `ZtEmailLinks.passwordResetFor(appId)`
+  to `ZtAccountGate`, delete the app's own links file and its recovery
+  provider override or subclass. Keep the App Links intent filter.
+  `zero_trust_core` now depends on `app_links` (">=6.4.0 <8.0.0", as the
+  apps do).
+- **Reading another app's items is one package** (`packages/zt_suite_items`,
+  new). `ZtSiblingKeys` derives the sibling apps' keys at unlock and zeroes
+  them on lock (a derive that finishes after a lock is dropped).
+  `ReadOnlySyncBackend` lets an engine pull but never upload.
+  `ZtSiblingMirror` and `openSiblingMirror` keep the app's own encrypted copy
+  of a sibling's items, pull on start and on resume, follow live changes,
+  report `lastRefreshOk`, and move aside a copy the key can't read. These
+  replace the read-only backend and mirror setup that ZT Calendar, Clock,
+  Contacts, Assist, Messages, Phone, Quests and Tasks each carry.
+  **Upgrade notes:** optional. An app that moves keeps its copy's file name
+  (`ZtSiblingMirror.nameFor`, or `name:` for one that doesn't follow
+  `<reader>_<app>`), so nothing is pulled again; it adds `zt_suite_items` at
+  the same commit as `zero_trust_core` and deletes its own
+  `ReadOnlySyncBackend`, key notifier and mirror provider.
+- **Typed readers for the items apps read from each other** (in
+  `zt_suite_items`): `SuiteTask`/`SuiteTaskList`, `SuiteNote`,
+  `SuiteContact`, `SuiteEvent` with `SuiteEvents.between` and ZT Calendar's
+  `RecurrenceRule`, and `CameraMedia`/`CameraAlbum` with their collections.
+  They settle where the app copies disagreed: an archived task is not live
+  (ZT Quests counted it), a repeating event made in another time zone keeps
+  that zone's wall clock (ZT Phone expanded it on the phone's clock), a
+  changed occurrence replaces the series' own even when the series doesn't
+  list it, and an untitled task or note takes the reader's own word for
+  "Untitled" (ZT Calendar showed English). New tasks keep ZT Tasks' format
+  mark (`_v: 1`); new notes have none, as in ZT Notes.
+  **Upgrade notes:** optional. `zt_suite_items` now depends on `timezone`
+  (^0.11.2, as ZT Calendar, Phone and Clock do). An app that moves deletes
+  its own copy of the reader and of `recurrence.dart`.
+- **Test fakes and small helpers every app copied.** New, with nothing to
+  change in an app:
+  - `package:zero_trust_core/testing.dart`: `FakeAccountBackend`,
+    `FakeAccountBackendWithEvents` (sign-in and sign-out on
+    `sessionEvents`, plus an `onUserChanged` hook), `FakeSyncBackend` and
+    `fastKdf`, the fakes the core's own tests use. `FakeSyncBackend`'s
+    server clock is the real time unless a test sets `serverNow`.
+  - `ZtCollection.watchAny(store)` and `ztWatchCollection(ref, collection)`:
+    watch on a store that reports changes, one read on one that doesn't.
+  - `ZtItemIds`: keyed item ids (HMAC-SHA256 of a name, 16 bytes in hex),
+    ZT Fitness's scheme, so an id made from a name shows nothing to the
+    server.
+  - `ztConfirm` and `ztShowSnack`.
+  **Upgrade notes:** optional. An app may delete its own copies:
+  `test/support/fake_account_backend.dart` and `fake_sync_backend.dart`
+  where they match (the core's account fake also counts sign-ins and needs
+  a fresh sign-in before deleting the account, like the server), its
+  `_watch` helper, and `showSnack` and `confirm` in `ui/common.dart`.
+
+- ZT Files joins the suite list (`ZtSuite.files`, app id `files`,
+  `dev.sagron.zerotrustfiles`, deep blue accent), not offered in "Other
+  Zero-Trust apps" until it is released. It can take part in signing in
+  once per phone (the Android package query is added). Its vault is part
+  of a full backup. The release checks know its keys.
+- **Each app names itself on the account's sign-ins, and tells ZT Privacy
+  how it is protected.** With nothing to change in the app:
+  - Its account server requests carry `ZT <App>/<version> (<system>)` as
+    their User-Agent (`ztSignInName`), so the ZT account page in ZT
+    Privacy names the app in the list of sign-ins. An app that already set
+    a `ZT ...` User-Agent keeps its own. Nothing about the phone is sent.
+  - On Android it keeps a small status (how soon it locks, "stay unlocked",
+    fingerprint unlock, no-account mode, version; `ZtAppStatus`) and
+    answers it, with whether screenshots are allowed, through a content
+    provider (`<applicationId>.ztstatus`) to apps signed with the same key
+    only; any other app gets nothing. It is updated when the app unlocks,
+    locks, or a lock setting changes. `ZtAppStatusChannel.read(package)`
+    reads another app's (ZT Privacy). An app that is not updated, or a test
+    build signed with another key, answers "no hook" or "other key".
+  **Upgrade notes:** none. The merged manifest gains one exported
+  `<provider>`; an app's own manifest checks that list providers must
+  allow `bz.zerotrust.core.ZtStatusProvider`.
+
+- **Settings are grouped, with search** (`ZtSettingsPage`). The one long
+  list became a short home: a search box, the account card, the app's own
+  groups, then the shared groups (Security and privacy, Appearance and
+  language, Backup, import and export, About and help, Other Zero-Trust
+  apps). Each opens a page of its own, beside the list on a wide window.
+  Changes a person sees: the app's own settings come right after the
+  account instead of after 20 shared rows; Delete account is the last row
+  of the Account page ("Danger zone" is gone); the theme is one row with a
+  picker; crash reports sit in Security and privacy; the other apps have a
+  page instead of 20 rows on the home. No setting was removed and no
+  stored value or preference key changed.
+  New API: `ZtSettingsPage(groups: [...], backupRows: [...])` with
+  `ZtSettingsGroup` and `ZtSettingsRow` (README, "Settings").
+  **Upgrade notes:** an app builds unchanged: `appSection` rows show on the
+  home under the app's name and `backupSection` rows on the Backup page,
+  but search does not find them, so move them into `groups` /
+  `backupRows`. An app's screen tests that looked for a shared row
+  ("Change password", "Auto-lock", "Language", "Delete account") on the
+  settings screen must open its group first (tap "Security and privacy",
+  the account card, and so on). `onSignedOut` and `onSignIn` are called
+  from the settings home, as before.
+
+- **Database: the account's own overview** (migration
+  `20261206090000_account_overview.sql`, for ZT Privacy's ZT account
+  page). `zt_my_sessions()` lists where the account is signed in (start,
+  last use, the app's user agent, address, which one is asking);
+  `zt_end_session(id)` ends one of them, never the asking one;
+  `zt_my_account_overview()` returns, as counts, sizes and dates only,
+  what each app keeps on the server, the shared spaces the account is in
+  and their member counts, its own open invites, Family circles holding
+  its place, live trip links, booking pages and open polls. Only the
+  caller's own rows; no other person's id or address. No app change is
+  needed.
+- Settings search lists only what the device can show: "Unlock with
+  biometrics", "Use wallpaper colours" and "Allow screenshots" are left
+  out where the phone cannot offer them. A result that sits on the
+  settings home itself (an `inline` group) is scrolled into view and
+  flashed, as a result on a group page already was.
+- ZT Weather joins the suite list (`ZtSuite.weather`, app id `weather`,
+  sky blue, `dev.sagron.zerotrustweather`), not offered in "Other
+  Zero-Trust apps" until it is released. Like ZT Doctor it has no account
+  (`hasAccount: false`): its places stay on the phone, so a full backup and
+  the sign-in handoff leave it out. It has no keys, so the release checks do
+  not list it.
+
 ## 1.3.0
 
 Apps can now be used with no account. Nothing changes for an app until it

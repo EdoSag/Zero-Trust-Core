@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 const email = 'edo@example.com';
 const password = 'correct horse battery';
@@ -209,6 +210,7 @@ void main() {
     Future<void> openPicker(WidgetTester tester) async {
       await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
       await tester.pumpAndSettle();
+      await openSettingsGroup(tester, securityGroup);
       await tester.tap(find.text('Auto-lock'));
       await settle(tester);
     }

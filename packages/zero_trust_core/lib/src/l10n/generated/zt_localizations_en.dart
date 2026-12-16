@@ -766,6 +766,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String get taglineDoctor => 'A check-up for a device that misbehaves';
 
   @override
+  String get taglineWeather => 'The forecast, without sharing your location';
+
+  @override
   String get taglineMessages => 'Texts and private chat';
 
   @override
@@ -773,6 +776,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
 
   @override
   String get taglineMail => 'Private email for all your accounts';
+
+  @override
+  String get taglineFiles => 'Your phone\'s files and an encrypted vault';
 
   @override
   String planName(String name) {
@@ -1588,4 +1594,107 @@ class ZtLocalizationsEn extends ZtLocalizations {
   @override
   String get allowScreenshotsOn =>
       'On: screenshots and screen recordings can show this app.';
+
+  @override
+  String get searchSettings => 'Search settings';
+
+  @override
+  String get noSettingsFound => 'No setting matches. Try another word.';
+
+  @override
+  String get settingsForEveryApp => 'For every Zero-Trust app';
+
+  @override
+  String get securityAndPrivacy => 'Security and privacy';
+
+  @override
+  String get appearanceAndLanguage => 'Appearance and language';
+
+  @override
+  String get backupImportExport => 'Backup, import and export';
+
+  @override
+  String get backupSummary => 'Export your data, backup file, import';
+
+  @override
+  String get aboutAndHelp => 'About and help';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get backupFile => 'Backup file';
+
+  @override
+  String get settingsSync => 'Sync';
+
+  @override
+  String get settingsPlan => 'Plan';
+
+  @override
+  String get settingsStorage => 'Storage';
+
+  @override
+  String get settingsUpdates => 'Updates';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get kwAccount => 'account email password login';
+
+  @override
+  String get kwSync => 'sync synced cloud';
+
+  @override
+  String get kwPlan => 'plan subscription plus upgrade';
+
+  @override
+  String get kwStorage => 'storage space quota';
+
+  @override
+  String get kwDeleteAccount => 'delete remove erase close account';
+
+  @override
+  String get kwScreenshots => 'screenshot screen recording capture';
+
+  @override
+  String get kwCrashReports => 'crash error report bug';
+
+  @override
+  String get kwAutoLock => 'lock pin passcode timeout password';
+
+  @override
+  String get kwEncryption => 'encryption encrypted privacy security';
+
+  @override
+  String get kwBiometrics => 'fingerprint face biometric unlock';
+
+  @override
+  String get kwLanguage => 'language hebrew english';
+
+  @override
+  String get kwTheme => 'dark light mode colour color night';
+
+  @override
+  String get kwBackup => 'backup export restore download copy';
+
+  @override
+  String get kwUpdates => 'update version new release';
+
+  @override
+  String get kwHelp => 'help support contact feedback';
+
+  @override
+  String autoLockSummary(String choice) {
+    return 'Auto-lock: $choice';
+  }
+
+  @override
+  String otherAppsSummary(int count) {
+    return '$count apps, one account';
+  }
+
+  @override
+  String get tryAgain => 'Try again';
 }

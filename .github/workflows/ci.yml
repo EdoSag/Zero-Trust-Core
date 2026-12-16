@@ -29,6 +29,30 @@ jobs:
       - run: dart analyze --fatal-infos
       - run: dart test
 
+  zt_recurrence:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/zt_recurrence } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with: { sdk: 3.13.7 }
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
+  zt_quick_add:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/zt_quick_add } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with: { sdk: 3.13.7 }
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
   zt_release_checks:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: packages/zt_release_checks } }
@@ -56,7 +80,7 @@ jobs:
       - run: flutter test
       - name: The apps' release checks pass against this core, for every app
         run: |
-          for app in notes tasks fitness contacts calendar phone browser time meds quests camera family home clock mail keyboard authenticator assist privacy messages wallet; do
+          for app in notes tasks fitness contacts calendar phone browser time meds quests camera family home clock mail keyboard authenticator assist privacy messages wallet files; do
             sed "s/{{APP_ID}}/$app/" ../zt_release_checks/templates/release_checks_test.dart \
               > "test/release_checks_${app}_test.dart"
           done
@@ -79,10 +103,50 @@ jobs:
         run: |
           grep -q "bz.zerotrust.core.ZtSignInHandoffPlugin" android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
           grep -rl --include=AndroidManifest.xml "dev.sagron.zerotrustnotes" build/app/intermediates | grep -q merged
+      - name: Alarms and jobs reach the app, off and adding no permission
+        run: |
+          m=$(grep -rl --include=AndroidManifest.xml "bz.zerotrust.core.ZtJobService" build/app/intermediates | grep merged | head -n 1)
+          test -n "$m"
+          for c in ZtAlarmReceiver ZtAlarmRestartReceiver ZtAlarmLockedBootReceiver ZtJobService; do
+            grep -q "bz.zerotrust.core.$c" "$m"
+          done
+          # The restart receivers stay off until the app sets an alarm.
+          for c in ZtAlarmRestartReceiver ZtAlarmLockedBootReceiver; do
+            awk -v c="bz.zerotrust.core.$c\"" 'BEGIN { RS = "<" } /^receiver/ && index($0, c)' "$m" | grep -q 'android:enabled="false"'
+          done
+          # An app that doesn't use them gains no permission from the core.
+          # (Only <uses-permission> tags: the restart receiver listens for
+          # SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, which is no permission.)
+          ! awk 'BEGIN { RS = "<" } /^uses-permission/' "$m" \
+            | grep -E 'android.permission.(RECEIVE_BOOT_COMPLETED|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT)"'
 
   zt_sharing_ui:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: packages/zt_sharing_ui } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.9 }
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+
+  zt_suite_items:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/zt_suite_items } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.9 }
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+
+  zt_reminders:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/zt_reminders } }
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -232,6 +296,7 @@ jobs:
             -f tests/account_deletion_test.sql \
             -f tests/email_change_test.sql \
             -f tests/account_action_limits_test.sql \
+            -f tests/account_overview_test.sql \
             -f tests/default_privileges_test.sql \
             -f tests/family_trip_shares_test.sql \
             -f tests/meeting_polls_test.sql

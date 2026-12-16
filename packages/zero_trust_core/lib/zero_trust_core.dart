@@ -15,6 +15,7 @@ export 'src/attachments/attachment_cache.dart';
 export 'src/attachments/database_attachment_cache.dart';
 export 'src/attachments/attachment_providers.dart';
 export 'src/attachments/zt_attachments.dart';
+export 'src/app/zt_run_app.dart';
 export 'src/billing/zt_billing_store.dart';
 export 'src/billing/zt_plan.dart';
 export 'src/account/account_service.dart';
@@ -23,6 +24,7 @@ export 'src/account/key_cache.dart';
 export 'src/account/platform_session_key_store.dart';
 export 'src/account/session_key_store.dart';
 export 'src/account/supabase_account_backend.dart';
+export 'src/account/zt_email_links.dart';
 export 'src/config/zt_app_config.dart';
 export 'src/config/zt_install_channel.dart';
 export 'src/config/zt_language.dart';
@@ -37,8 +39,21 @@ export 'src/export/zt_data_export.dart';
 export 'src/export/zt_export_data_tile.dart';
 export 'src/handoff/zt_sign_in_handoff.dart';
 export 'src/l10n/zt_l10n.dart';
+export 'src/platform/zt_alarms.dart';
+export 'src/platform/zt_app_status.dart';
+export 'src/platform/zt_background.dart';
 export 'src/platform/zt_capabilities.dart';
 export 'src/platform/zt_database.dart' show LocalStoreInUse;
+export 'src/platform/zt_join_links.dart';
+export 'src/platform/zt_jobs.dart';
+export 'src/platform/zt_notification.dart'
+    show
+        ZtNotification,
+        ZtNotificationButton,
+        ZtNotificationCategory,
+        ZtNotificationImportance,
+        ztMaxBackgroundRun,
+        ztMaxPayload;
 export 'src/platform/zt_platform.dart' show ztWipeBrowserStorage;
 export 'src/platform/zt_screen_guard.dart';
 export 'src/sync/breather.dart';
@@ -61,7 +76,9 @@ export 'src/sync/sync_backend.dart';
 export 'src/sync/sync_providers.dart';
 export 'src/sync/sync_scheduler.dart';
 export 'src/sync/zt_collection.dart';
+export 'src/sync/zt_item_ids.dart';
 export 'src/sync/zt_local_store.dart';
+export 'src/ui/app/zt_app_frame.dart';
 export 'src/ui/auth/zt_account_gate.dart';
 export 'src/ui/auth/zt_auth_messages.dart';
 export 'src/ui/auth/zt_confirm_identity.dart' show ztConfirmLocalIdentity;
@@ -77,14 +94,17 @@ export 'src/ui/auth/zt_sign_in_handoff_ui.dart' show ZtSignInHandoffScope;
 export 'src/ui/auth/zt_unlock_screen.dart';
 export 'src/ui/auth/zt_keep_account.dart';
 export 'src/ui/brand/zt_brand_mark.dart';
+export 'src/ui/common/zt_dialogs.dart';
 export 'src/ui/brand/zt_launcher_icons.dart';
 export 'src/ui/layout/zt_adaptive.dart';
+export 'src/ui/app/zt_opening_home.dart';
 export 'src/ui/onboarding/zt_onboarding_screen.dart';
 export 'src/ui/settings/zt_crash_reports_screen.dart';
 export 'src/ui/settings/zt_data_protection_screen.dart';
 export 'src/ui/settings/zt_local_vault_tiles.dart';
 export 'src/ui/settings/zt_plan_tile.dart';
 export 'src/ui/settings/zt_plans_screen.dart';
+export 'src/ui/settings/zt_settings_group.dart';
 export 'src/ui/settings/zt_settings_page.dart';
 export 'src/ui/settings/zt_change_email_screen.dart';
 export 'src/ui/settings/zt_storage_tile.dart';

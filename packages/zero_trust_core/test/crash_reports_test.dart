@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 class _GatedSink implements ZtCrashReportSink {
   _GatedSink(this.gate);
@@ -432,20 +433,20 @@ void main() {
       await tester.pumpWidget(
           app(ZtSettingsPage(onSignedOut: () {}), withReporter: false));
       await tester.pumpAndSettle();
+      await openSettingsGroup(tester, securityGroup);
       expect(find.text('Crash reports'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
       await tester.pumpAndSettle();
+      await openSettingsGroup(tester, securityGroup);
       expect(find.text('Crash reports'), findsOneWidget);
       expect(find.text('Off'), findsOneWidget);
-      // In Security, right under "How your data is protected".
+      // In Security and privacy, right under "How your data is protected".
       expect(
           tester.getRect(find.text('Crash reports')).top,
           greaterThan(
               tester.getRect(find.text('How your data is protected')).bottom));
-      expect(tester.getRect(find.text('Crash reports')).bottom,
-          lessThan(tester.getRect(find.text('Appearance')).top));
     });
 
     testWidgets('settings without an account still offer crash reports',
@@ -458,20 +459,17 @@ void main() {
           ZtSettingsPage(onSignedOut: () {}, accountOptional: true),
           withReporter: false));
       await tester.pumpAndSettle();
+      await openSettingsGroup(tester, securityGroup);
       expect(find.text('Crash reports'), findsNothing);
-      expect(find.text('Security'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
           app(ZtSettingsPage(onSignedOut: () {}, accountOptional: true)));
       await tester.pumpAndSettle();
-      // The only row under Security, above Appearance.
+      // The only row in Security and privacy.
+      await openSettingsGroup(tester, securityGroup);
       expect(find.text('Lock now'), findsNothing);
       expect(find.text('Crash reports'), findsOneWidget);
-      expect(tester.getRect(find.text('Crash reports')).top,
-          greaterThan(tester.getRect(find.text('Security')).bottom));
-      expect(tester.getRect(find.text('Crash reports')).bottom,
-          lessThan(tester.getRect(find.text('Appearance')).top));
     });
 
     testWidgets('turn on, read the exact report, send it', (tester) async {

@@ -1,0 +1,16 @@
+name: zt_quick_add
+description: Pure-Dart reading of a typed line ("lunch with Dana tomorrow at 1", "להתקשר לאמא מחר ב-18:00") into a title, day, time, length and repeat, in English and Hebrew, and the day, time and length readers ZT Assist uses. One copy for ZT Calendar, Tasks and Assist, no Flutter.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  # Repeats come back as the shared RecurrenceRule.
+  zt_recurrence:
+    path: ../zt_recurrence
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.0.0

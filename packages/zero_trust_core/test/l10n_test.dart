@@ -10,6 +10,7 @@ import 'package:intl/intl.dart' show Intl;
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'support/fake_backend.dart';
+import 'support/settings_nav.dart';
 
 void main() {
   late InMemoryPreferencesStore prefs;
@@ -175,6 +176,7 @@ void main() {
       await account.signUp(email: 'a@b.co', password: 'correct horse battery');
       await tester.pumpWidget(wiredApp(ZtSettingsPage(onSignedOut: () {})));
       await tester.pumpAndSettle();
+      await openSettingsGroup(tester, appearanceGroup);
 
       final tile = find.widgetWithText(ListTile, 'Language');
       await tester.scrollUntilVisible(tile, 100);
@@ -188,7 +190,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(prefs.values['language'], 'he');
-      expect(find.text('הגדרות'), findsOneWidget); // App bar: "Settings".
+      // App bar: "Appearance and language".
+      expect(find.text('מראה ושפה'), findsOneWidget);
       final context = tester.element(find.byType(ZtSettingsPage));
       expect(Directionality.of(context), TextDirection.rtl);
 
@@ -207,7 +210,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text(appearanceGroup), findsOneWidget);
       expect(prefs.values['language'], 'en');
     });
   });
