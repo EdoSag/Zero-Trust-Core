@@ -103,6 +103,22 @@ jobs:
         run: |
           grep -q "bz.zerotrust.core.ZtSignInHandoffPlugin" android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
           grep -rl --include=AndroidManifest.xml "dev.sagron.zerotrustnotes" build/app/intermediates | grep -q merged
+      - name: Alarms and jobs reach the app, off and adding no permission
+        run: |
+          m=$(grep -rl --include=AndroidManifest.xml "bz.zerotrust.core.ZtJobService" build/app/intermediates | grep merged | head -n 1)
+          test -n "$m"
+          for c in ZtAlarmReceiver ZtAlarmRestartReceiver ZtAlarmLockedBootReceiver ZtJobService; do
+            grep -q "bz.zerotrust.core.$c" "$m"
+          done
+          # The restart receivers stay off until the app sets an alarm.
+          for c in ZtAlarmRestartReceiver ZtAlarmLockedBootReceiver; do
+            awk -v c="bz.zerotrust.core.$c\"" 'BEGIN { RS = "<" } /^receiver/ && index($0, c)' "$m" | grep -q 'android:enabled="false"'
+          done
+          # An app that doesn't use them gains no permission from the core.
+          # (Only <uses-permission> tags: the restart receiver listens for
+          # SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, which is no permission.)
+          ! awk 'BEGIN { RS = "<" } /^uses-permission/' "$m" \
+            | grep -E 'android.permission.(RECEIVE_BOOT_COMPLETED|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT)"'
 
   zt_sharing_ui:
     runs-on: ubuntu-latest
