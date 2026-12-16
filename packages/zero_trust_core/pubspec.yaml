@@ -23,6 +23,8 @@ dependencies:
   path_provider: ^2.1.6
   sqlite3: ^3.7.0
   supabase_flutter: ^2.9.0
+  # Opens the links in account emails in the app (ZtEmailLinks).
+  app_links: ">=6.4.0 <8.0.0"
   zt_crypto:
     path: ../zt_crypto
   archive: ^4.6.0
