@@ -198,9 +198,8 @@ void main() {
       await mirror.refresh();
       expect(mirror.lastRefreshOk, isTrue);
       final items = await mirror.read();
-      expect(items.map((i) => (i.itemId, i.json)), [
-        ('ada', {'name': 'Ada'}),
-      ]);
+      expect(items.single.itemId, 'ada');
+      expect(items.single.json, {'name': 'Ada'});
     });
 
     test('nothing the reader saves reaches the account', () async {
@@ -272,20 +271,21 @@ void main() {
     test('watch shows each change after a refresh', () async {
       final mirror = await openMirror();
       addTearDown(mirror.close);
-      final seen = <List<String>>[];
-      final sub = mirror
-          .watch()
-          .listen((items) => seen.add([for (final i in items) i.itemId]));
-      addTearDown(sub.cancel);
-      await pumpEventQueue();
+      final lists = StreamIterator(mirror.watch());
+      addTearDown(lists.cancel);
+      expect(await lists.moveNext(), isTrue);
+      expect(lists.current, isEmpty);
 
       await owner.save('ada', {'name': 'Ada'});
       await owner.sync();
       await mirror.refresh();
-      await pumpEventQueue();
-
-      expect(seen.first, isEmpty);
-      expect(seen.last, ['ada']);
+      var ids = <String>[];
+      while (!ids.contains('ada')) {
+        expect(
+            await lists.moveNext().timeout(const Duration(seconds: 5)), isTrue);
+        ids = [for (final i in lists.current) i.itemId];
+      }
+      expect(ids, ['ada']);
     });
 
     test('a copy another key wrote is moved aside and pulled again', () async {

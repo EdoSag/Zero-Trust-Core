@@ -114,22 +114,38 @@ class ZtSiblingMirror {
   Future<List<LocalItem>> read() => store.liveItems();
 
   /// The live items now, and again after every change or refresh.
-  Stream<List<LocalItem>> watch() async* {
-    // Listen first, so a change while the first list is read or waits for
-    // its consumer is kept and shows in the next one.
-    final changes = StreamController<void>();
-    final a = store.changes.listen((_) => changes.add(null));
-    final b = _refreshed.stream.listen((_) => changes.add(null));
-    try {
-      yield await read();
-      await for (final _ in changes.stream) {
-        yield await read();
-      }
-    } finally {
-      await a.cancel();
-      await b.cancel();
-      await changes.close();
+  ///
+  /// It listens before the first read, so a change while a list is read or
+  /// waits for a paused listener shows in the next one. Reads run one at a
+  /// time, so lists arrive in order.
+  Stream<List<LocalItem>> watch() {
+    late final StreamController<List<LocalItem>> out;
+    StreamSubscription<Object?>? changes;
+    StreamSubscription<Object?>? refreshes;
+    var reading = Future<void>.value();
+    void emit() {
+      reading = reading.then((_) async {
+        try {
+          final items = await read();
+          if (!out.isClosed) out.add(items);
+        } on Object catch (e, s) {
+          if (!out.isClosed) out.addError(e, s);
+        }
+      });
     }
+
+    out = StreamController<List<LocalItem>>(
+      onListen: () {
+        changes = store.changes.listen((_) => emit());
+        refreshes = _refreshed.stream.listen((_) => emit());
+        emit();
+      },
+      onCancel: () async {
+        await changes?.cancel();
+        await refreshes?.cancel();
+      },
+    );
+    return out.stream;
   }
 
   Future<void> close() async {
