@@ -1,5 +1,5 @@
 name: zt_suite_items
-description: Reading another Zero-Trust app's items from the same account (a read-only sync backend, the other app's key, and a live encrypted local copy). Separate from zero_trust_core so only apps that read their siblings carry it.
+description: Reading another Zero-Trust app's items from the same account (a read-only sync backend, the other app's key, a live encrypted local copy, and typed readers for tasks, notes, contacts, events and camera media). Separate from zero_trust_core so only apps that read their siblings carry it.
 version: 0.1.0
 publish_to: none
 
@@ -11,6 +11,9 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.0.0
+  # Expands repeating events in the zone they were made in (as ZT Calendar,
+  # Phone and Clock do).
+  timezone: ^0.11.2
   # Same repository, same commit as the app's zero_trust_core pin.
   zero_trust_core:
     path: ../zero_trust_core

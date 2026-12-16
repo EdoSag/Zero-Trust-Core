@@ -27,7 +27,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
-| `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend and a live encrypted copy) |
+| `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
@@ -543,6 +543,26 @@ The engine runs on a `ReadOnlySyncBackend`, so an upload throws instead of
 reaching the account. `writable: true` is only for an app that writes the
 sibling's items itself (ZT Calendar creating a note). A copy the key can't
 read is moved aside and pulled again; deleting it loses nothing.
+
+The items themselves have typed readers, so every app reads a sibling's JSON
+the same way (and keeps reading it when a newer version adds fields):
+
+| Reader | Items | Notes |
+| --- | --- | --- |
+| `SuiteTask`, `SuiteTaskList` | ZT Tasks | `isLive` leaves out archived and trashed tasks; `hasTime`; `newJson` and `completedJson` write what ZT Tasks writes |
+| `SuiteNote` | ZT Notes | `isLive` leaves out archived, locked and trashed notes; `newJson` |
+| `SuiteContact` | ZT Contacts | one naming rule (display name, first and last, company, email, phone); trashed contacts skipped; birthdays with or without a year |
+| `SuiteEvent`, `SuiteEvents.between` | ZT Calendar | repeating events expand in their own time zone, keep all-day lengths in days, and leave out changed occurrences; `RecurrenceRule` is ZT Calendar's |
+| `CameraMedia`, `CameraAlbum` | ZT Camera vault backup | with `cameraMediaCollection` and `cameraAlbumCollection` |
+
+```dart
+final tasks = [
+  for (final i in await mirror.read())
+    if (SuiteTask.fromItem(i.itemId, i.json) case final t? when t.isLive) t,
+];
+final title = task.displayTitle(l10n.untitledTask); // the reader's language
+final week = SuiteEvents.between(events, now, now.add(const Duration(days: 7)));
+```
 
 ### Place reminders (`packages/zt_places`)
 
