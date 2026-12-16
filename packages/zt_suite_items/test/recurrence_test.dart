@@ -196,18 +196,22 @@ void main() {
           if (rnd.nextInt(4) == 0) 'WKST=${pick(days)}',
         ];
         final byMonth = rnd.nextInt(5) == 0;
-        if (byMonth)
+        if (byMonth) {
           parts.add('BYMONTH=${1 + rnd.nextInt(12)},${1 + rnd.nextInt(12)}');
+        }
         switch (freq) {
           case Frequency.daily:
-            if (rnd.nextInt(3) == 0)
+            if (rnd.nextInt(3) == 0) {
               parts.add('BYDAY=${pick(days)},${pick(days)}');
+            }
             // With BYMONTH too this can leave gaps the walk gives up in.
-            if (!byMonth && rnd.nextInt(4) == 0)
+            if (!byMonth && rnd.nextInt(4) == 0) {
               parts.add('BYMONTHDAY=${pick([1, 15, 31, -1])}');
+            }
           case Frequency.weekly:
-            if (rnd.nextBool())
+            if (rnd.nextBool()) {
               parts.add('BYDAY=${pick(days)},${pick(days)},${pick(days)}');
+            }
           case Frequency.monthly:
             switch (rnd.nextInt(4)) {
               case 0:
@@ -219,8 +223,9 @@ void main() {
                 parts.add('BYDAY=MO,TU,WE,TH,FR;BYSETPOS=${pick([1, 2, -1])}');
             }
           case Frequency.yearly:
-            if (byMonth && rnd.nextBool())
+            if (byMonth && rnd.nextBool()) {
               parts.add('BYDAY=${pick([1, 2, -1])}${pick(days)}');
+            }
         }
         switch (rnd.nextInt(6)) {
           case 0:
