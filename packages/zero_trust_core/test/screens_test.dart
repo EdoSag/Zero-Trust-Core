@@ -679,6 +679,10 @@ void main() {
     expect(find.text('Ask before downloading'), findsOneWidget);
     expect(find.text('Downloaded files'), findsNothing);
     await closeSettingsGroup(tester);
+    // Opening Downloads scrolled the home down; back up to the search box.
+    await tester.scrollUntilVisible(find.text('Search settings'), -200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Search settings'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'downloaded');
