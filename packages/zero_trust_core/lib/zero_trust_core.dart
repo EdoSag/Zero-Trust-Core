@@ -86,6 +86,7 @@ export 'src/ui/brand/zt_brand_mark.dart';
 export 'src/ui/common/zt_dialogs.dart';
 export 'src/ui/brand/zt_launcher_icons.dart';
 export 'src/ui/layout/zt_adaptive.dart';
+export 'src/ui/app/zt_opening_home.dart';
 export 'src/ui/onboarding/zt_onboarding_screen.dart';
 export 'src/ui/settings/zt_crash_reports_screen.dart';
 export 'src/ui/settings/zt_data_protection_screen.dart';

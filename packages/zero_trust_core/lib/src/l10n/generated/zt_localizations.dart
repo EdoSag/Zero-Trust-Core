@@ -2797,6 +2797,12 @@ abstract class ZtLocalizations {
   /// In en, this message translates to:
   /// **'{count} apps, one account'**
   String otherAppsSummary(int count);
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
 }
 
 class _ZtLocalizationsDelegate extends LocalizationsDelegate<ZtLocalizations> {

@@ -1694,4 +1694,7 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String otherAppsSummary(int count) {
     return '$count apps, one account';
   }
+
+  @override
+  String get tryAgain => 'Try again';
 }

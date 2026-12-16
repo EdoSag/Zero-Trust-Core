@@ -6,6 +6,17 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One screen behind the unlock while the app's store opens**
+  (`ZtOpeningHome`). Contacts, Notes, Tasks and Fitness each carry the same
+  screen: a spinner, the error with a Try again button, then the home. It
+  now takes the provider that opens the store, the app's own error words
+  and, if it wants one, its own loading screen. The button is off while a
+  new try is running. Core gains the `tryAgain` string (English and Hebrew).
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  the `switch` on the store provider in the app's gate with
+  `ZtOpeningHome(opening: ..., errorText: ..., home: ...)`. Keep the app's
+  own `tryAgain` string if other screens use it.
+
 - **`ZtAccountGate` for apps where the account is optional or on its own
   page.** `signedOutHome` opens the app signed out and shows the sign-in
   screen, with a close button, once `ztWantsSignInProvider` asks for it
