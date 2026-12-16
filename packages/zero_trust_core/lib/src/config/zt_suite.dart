@@ -300,6 +300,17 @@ abstract final class ZtSuite {
     hasAccount: false,
   );
 
+  static const weather = ZtSuiteApp(
+    appId: 'weather',
+    name: 'Weather',
+    tagline: 'The forecast, without sharing your location',
+    icon: Icons.wb_sunny_outlined,
+    accent: Color(0xFF38BDF8), // sky
+    androidPackage: 'dev.sagron.zerotrustweather',
+    available: false, // not out yet
+    hasAccount: false,
+  );
+
   /// Every app, in the website's order.
   static const List<ZtSuiteApp> apps = [
     notes,
@@ -326,6 +337,7 @@ abstract final class ZtSuite {
     privacy,
     files,
     doctor,
+    weather,
   ];
 
   static ZtSuiteApp? byId(String appId) {

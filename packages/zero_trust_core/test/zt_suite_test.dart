@@ -18,8 +18,13 @@ void main() {
         'dev.sagron.zerotrustauthenticator');
     expect(ZtSuite.authenticator.available, isFalse);
     // Only the apps with no GitHub release yet are held back.
-    expect(ZtSuite.apps.where((a) => !a.available),
-        [ZtSuite.mail, ZtSuite.authenticator, ZtSuite.wallet, ZtSuite.files]);
+    expect(ZtSuite.apps.where((a) => !a.available), [
+      ZtSuite.mail,
+      ZtSuite.authenticator,
+      ZtSuite.wallet,
+      ZtSuite.files,
+      ZtSuite.weather,
+    ]);
   });
 
   test('ZT Files is listed but not offered yet', () {
@@ -78,10 +83,22 @@ void main() {
         ZtSuite.byPackage('dev.sagron.zerotrustdoctor'), same(ZtSuite.doctor));
     expect(ZtSuite.doctor.available, isTrue);
     expect(ZtSuite.doctor.hasAccount, isFalse);
-    // It is the only app without an account.
-    expect(ZtSuite.apps.where((a) => !a.hasAccount), [ZtSuite.doctor]);
+    expect(ZtSuite.apps.where((a) => !a.hasAccount), contains(ZtSuite.doctor));
     // It keeps nothing in the account, so a backup never names it.
     expect(ZtBackup.apps, isNot(contains('doctor')));
+  });
+
+  test('ZT Weather is listed, not offered yet, and has no account', () {
+    expect(ZtSuite.byId('weather'), same(ZtSuite.weather));
+    expect(ZtSuite.byPackage('dev.sagron.zerotrustweather'),
+        same(ZtSuite.weather));
+    expect(ZtSuite.weather.available, isFalse);
+    expect(ZtSuite.weather.hasAccount, isFalse);
+    // Doctor and Weather are the only apps without an account.
+    expect(ZtSuite.apps.where((a) => !a.hasAccount),
+        [ZtSuite.doctor, ZtSuite.weather]);
+    // Its places stay on the phone, so a backup never names it.
+    expect(ZtBackup.apps, isNot(contains('weather')));
   });
 
   test('ZT Mail is listed but not offered yet', () {
