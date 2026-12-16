@@ -6,6 +6,23 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One listener for the links in account emails** (`ZtEmailLinks`). It
+  replaces the `email_links.dart` / `incoming_links.dart` each app carries.
+  It takes the strictest of the app copies (ZT Keyboard's): only `https`
+  links to `zerotrust.bz/auth/` count, a badly encoded link is ignored, the
+  same link is used once, and a link that failed to sign in for lack of a
+  connection works when opened again. `handlers` take an app's other links
+  (invites, `otpauth`). `ztPasswordRecoveryProvider` now also sees a reset
+  link that finished signing in before any screen listened, the timing
+  problem that ZT Home, Mail, Camera, Keyboard, Wallet, Clock and Gallery
+  each worked around in their own way.
+  **Upgrade notes:** optional; an app builds unchanged. To move: call
+  `ZtEmailLinks.listen(handlers: [...])` instead of `EmailLinks.listen()`,
+  pass `ZtEmailLinks.confirmed` and `ZtEmailLinks.passwordResetFor(appId)`
+  to `ZtAccountGate`, delete the app's own links file and its recovery
+  provider override or subclass. Keep the App Links intent filter.
+  `zero_trust_core` now depends on `app_links` (">=6.4.0 <8.0.0", as the
+  apps do).
 - **Test fakes and small helpers every app copied.** New, with nothing to
   change in an app:
   - `package:zero_trust_core/testing.dart`: `FakeAccountBackend`,
