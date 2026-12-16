@@ -1,0 +1,24 @@
+name: zt_reminders
+description: Local reminders for the Zero-Trust apps (the device's time zone, notification channels, permission, and a sync that makes the phone's pending reminders match the app's list, one sync at a time). Separate from zero_trust_core so only apps that remind carry the notifications plugin.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  # flutter_local_notifications 23 needs Flutter 3.44 and Dart 3.12.
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  clock: ^1.1.1
+  # The major most apps use (Calendar, Meds, Notes, Quests, Time, Wallet).
+  flutter_local_notifications: ^23.0.0
+  # The device's IANA zone id ("Asia/Jerusalem"), as ZT Tasks reads it.
+  flutter_timezone: ^5.0.0
+  timezone: ^0.11.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
