@@ -29,6 +29,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
+| `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), shared by ZT Calendar, Clock and Phone (see its README) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
@@ -661,7 +662,7 @@ the same way (and keeps reading it when a newer version adds fields):
 | `SuiteTask`, `SuiteTaskList` | ZT Tasks | `isLive` leaves out archived and trashed tasks; `hasTime`; `newJson` and `completedJson` write what ZT Tasks writes |
 | `SuiteNote` | ZT Notes | `isLive` leaves out archived, locked and trashed notes; `newJson` |
 | `SuiteContact` | ZT Contacts | one naming rule (display name, first and last, company, email, phone); trashed contacts skipped; birthdays with or without a year |
-| `SuiteEvent`, `SuiteEvents.between` | ZT Calendar | repeating events expand in their own time zone, keep all-day lengths in days, and leave out changed occurrences; `RecurrenceRule` is ZT Calendar's |
+| `SuiteEvent`, `SuiteEvents.between` | ZT Calendar | repeating events expand in their own time zone, keep all-day lengths in days, and leave out changed occurrences; `RecurrenceRule` is ZT Calendar's, from `packages/zt_recurrence` (re-exported) |
 | `CameraMedia`, `CameraAlbum` | ZT Camera vault backup | with `cameraMediaCollection` and `cameraAlbumCollection` |
 
 ```dart
@@ -1006,6 +1007,7 @@ guards) and `fastKdf`. Import it only from `test/`.
 ```bash
 (cd packages/zt_crypto && dart pub get && dart test)
 (cd packages/zt_scheduler && dart pub get && dart test)
+(cd packages/zt_recurrence && dart pub get && dart test)
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
 (cd packages/zt_suite_items && flutter pub get && flutter test)
