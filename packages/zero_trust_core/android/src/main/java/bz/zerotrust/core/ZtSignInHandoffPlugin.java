@@ -53,6 +53,8 @@ public final class ZtSignInHandoffPlugin
     private ZtScreenGuard screenGuard;
     /** How this app is protected, for ZT Privacy: the third job. */
     private ZtStatus status;
+    /** Invite links the app was opened with: the fourth job. */
+    private ZtJoinLinks joinLinks;
     /** Messages Dart hasn't taken yet (it may not be running yet). */
     private final List<Map<String, Object>> waiting = new ArrayList<>();
 
@@ -63,6 +65,7 @@ public final class ZtSignInHandoffPlugin
         channel.setMethodCallHandler(this);
         screenGuard = new ZtScreenGuard(context, binding.getBinaryMessenger());
         status = new ZtStatus(context, binding.getBinaryMessenger());
+        joinLinks = new ZtJoinLinks(binding.getBinaryMessenger());
     }
 
     @Override
@@ -73,6 +76,8 @@ public final class ZtSignInHandoffPlugin
         screenGuard = null;
         if (status != null) status.dispose();
         status = null;
+        if (joinLinks != null) joinLinks.dispose();
+        joinLinks = null;
     }
 
     @Override
@@ -80,6 +85,7 @@ public final class ZtSignInHandoffPlugin
         activityBinding = binding;
         binding.addOnNewIntentListener(this);
         if (screenGuard != null) screenGuard.onActivity(binding.getActivity());
+        if (joinLinks != null) joinLinks.take(binding.getActivity().getIntent());
         take(binding.getActivity().getIntent());
     }
 
@@ -102,6 +108,8 @@ public final class ZtSignInHandoffPlugin
 
     @Override
     public boolean onNewIntent(Intent intent) {
+        // Not consumed: app_links reads the same intent.
+        if (joinLinks != null) joinLinks.take(intent);
         return take(intent);
     }
 

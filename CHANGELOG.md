@@ -6,6 +6,17 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Invite links are kept by the core** (`ZtJoinLinks`). On Android the
+  core's plugin keeps the `https://zerotrust.bz/join/...` links the app was
+  opened with until the unlocked app takes them, as the `zt_<app>/links`
+  channel in ZT Family, Fitness, Meds and Tasks did, with a stricter check
+  (only `https`, only `/join` and below) and a cap of 8 waiting links. The
+  intent is no longer cleared to mark a link as taken, so `app_links` (and
+  `ZtEmailLinks`) still see it.
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  `IncomingLinks.instance` with `ZtJoinLinks.instance`, delete
+  `lib/platform/links.dart` and the links channel and `handleLink` from
+  `MainActivity`. Keep the App Links intent filter.
 - **One listener for the links in account emails** (`ZtEmailLinks`). It
   replaces the `email_links.dart` / `incoming_links.dart` each app carries.
   It takes the strictest of the app copies (ZT Keyboard's): only `https`

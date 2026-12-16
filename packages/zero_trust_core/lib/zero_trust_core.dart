@@ -41,6 +41,7 @@ export 'src/l10n/zt_l10n.dart';
 export 'src/platform/zt_app_status.dart';
 export 'src/platform/zt_capabilities.dart';
 export 'src/platform/zt_database.dart' show LocalStoreInUse;
+export 'src/platform/zt_join_links.dart';
 export 'src/platform/zt_platform.dart' show ztWipeBrowserStorage;
 export 'src/platform/zt_screen_guard.dart';
 export 'src/sync/breather.dart';
