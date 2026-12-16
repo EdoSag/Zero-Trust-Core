@@ -174,7 +174,8 @@ Future<Widget> ztStartApp({
   return ProviderScope(
     overrides: [
       ztAppConfigProvider.overrideWithValue(config),
-      if (server == null)
+      // No server, or one this app can start without that didn't connect.
+      if (!connected)
         accountServiceProvider.overrideWithValue(
           AccountService(const ZtNoAccountBackend()),
         ),

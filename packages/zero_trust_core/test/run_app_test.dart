@@ -157,25 +157,33 @@ void main() {
     );
   });
 
-  test('an app that works signed out starts without its server', () async {
+  testWidgets('an app that works signed out starts without its server',
+      (tester) async {
     final seen = <Uri>[];
-    final root = await ztStartApp(
-      config: config,
-      app: const _Probe(),
-      languageStore: prefs,
-      needsServer: false,
-      server: () => ZtServer.fromEnv(const {}),
-      connect: (_) async => fail('no settings, so no connection'),
-      linkSource: _Links('https://zerotrust.bz/join/abc'),
-      linkHandlers: [
-        (uri) {
-          seen.add(uri);
-          return true;
-        },
-      ],
-    );
-    await pumpEventQueue();
-    expect(root, isA<ProviderScope>());
+    final root = await tester.runAsync(() async {
+      final root = await ztStartApp(
+        config: config,
+        app: const _Probe(),
+        languageStore: prefs,
+        needsServer: false,
+        server: () => ZtServer.fromEnv(const {}),
+        connect: (_) async => fail('no settings, so no connection'),
+        linkSource: _Links('https://zerotrust.bz/join/abc'),
+        linkHandlers: [
+          (uri) {
+            seen.add(uri);
+            return true;
+          },
+        ],
+        overrides: [ztPreferencesStoreProvider.overrideWithValue(prefs)],
+      );
+      await pumpEventQueue();
+      return root;
+    });
+    // The app reads the account (as the gate and settings do) and finds
+    // nobody, rather than reaching for a server that never started.
+    await tester.pumpWidget(root!);
+    expect(find.text('files nobody en'), findsOneWidget);
     // Without the server, email links can't sign in: nobody listens.
     expect(seen, isEmpty);
   });
