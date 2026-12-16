@@ -135,6 +135,14 @@ class ZtCollection<T> {
               ZtNewerItem(itemId: item.itemId, version: v),
       ];
 
+  /// [watch] on a store that reports its changes (a [ZtLocalStore]), and
+  /// one [list] on any other kind (a test's in-memory store), so a screen
+  /// works on both without checking which it was given.
+  Stream<List<T>> watchAny(LocalItemStore store) => switch (store) {
+        final ZtLocalStore s => watch(s),
+        _ => Stream.fromFuture(list(store)),
+      };
+
   /// The live values now and again after every change to [store].
   ///
   /// After the first read, only the items that changed are read and decoded
