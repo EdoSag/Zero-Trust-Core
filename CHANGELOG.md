@@ -6,6 +6,26 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One calendar-file reader and one holiday feed list** (in
+  `packages/zt_recurrence`). `IcsFile.parse` reads an .ics export, feed
+  or emailed invite into `IcsEvent`s (with `IcsTime`, `IcsPerson`,
+  `IcsAlarm`, `IcsZone`), and `icsLines`, `icsText`, `icsEscape`,
+  `icsParam` and `icsFold` are the line layer for reading and writing. It
+  replaces ZT Calendar's `lib/ics/ics.dart` reader, ZT Mail's
+  `lib/suite/invite.dart` reader and ZT Clock's holiday parser, taking the
+  strictest handling of each case: escapes in one pass, zone names from
+  the database (with Outlook's and Thunderbird's forms) and then from the
+  file's own VTIMEZONE, alarm lines kept apart from the event's, days that
+  don't exist refused. `HolidayFeed.all` is the feed list Calendar and
+  Clock both carried, and `Holiday.parseAll` Clock's reading of a feed
+  into days off, with the same stored keys.
+  **Upgrade notes:** optional; an app builds unchanged. To move: Calendar,
+  Mail and Clock map `IcsFile` events to their own models and delete their
+  readers; Calendar and Clock use `HolidayFeed.all` (Clock: `uri` where it
+  used `url`). ZT Mail now reads a zone the invite doesn't describe but the
+  database knows (`Asia/Jerusalem`) in that zone, where it showed the
+  written time.
+
 - **Repeating-event rules in their own pure-Dart package**
   (`packages/zt_recurrence`). `RecurrenceRule`, `Frequency` and
   `WeekdayNum` move out of zt_suite_items, which now depends on the new

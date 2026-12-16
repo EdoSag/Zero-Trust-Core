@@ -29,7 +29,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
-| `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), shared by ZT Calendar, Clock and Phone (see its README) |
+| `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), one calendar-file (.ics) reader (`IcsFile`) and the public holiday feeds, shared by ZT Calendar, Clock, Phone and Mail (see its README) |
 | `packages/zt_reminders` | Flutter: local reminders (the phone's time zone, the app's notification channels, permission, and a sync that makes the phone's pending reminders match the app's list, one sync at a time) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
