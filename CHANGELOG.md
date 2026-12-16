@@ -43,6 +43,25 @@ Upgrade notes list what an app must change.
   `zt_mail/notify` and `zt_privacy/daily` channels, cancel their old
   WorkManager work once, and declare `RECEIVE_BOOT_COMPLETED` (WorkManager
   added it for them before).
+- **One reminders package** (`zt_reminders`, new). Calendar, Contacts,
+  Fitness, Meds, Notes, Quests, Tasks, Time and Wallet each wrap
+  flutter_local_notifications themselves, on three majors. `ZtReminders`
+  does what they repeat, on version 23: it sets the phone's time zone once
+  (only Tasks did; Fitness repeated its reminders on UTC), creates the
+  app's channels from the ids and names it passes, asks for permission
+  (and exact alarms when wanted), and `sync` makes the phone's pending
+  reminders match the app's list with the guard only Meds and Wallet had:
+  one sync at a time, and a sign-out stops a running sync before it sets
+  anything more. It also sets a reminder again when only its time moved.
+  Repeating reminders (`ZtRepeat.daily`, `ZtRepeat.weekly`) keep their
+  wall-clock time across daylight saving. Taps, the launching one first,
+  wait for the unlocked app. `ztReminderId` is the FNV-1a id four apps
+  share; `ZtMemoryNotifications` stands in for tests and desktop.
+  **Upgrade notes:** optional; an app builds unchanged. To move: add the
+  package, keep every notification id and channel id exactly as the app
+  builds them, pass the full wanted list to `sync`, and delete the app's
+  wrapper and its own `initializeTimeZones` calls (see the package's
+  README). Pilots: Meds and Fitness.
 
 - **Settings links open without the app passing an opener.** Every app
   passed the same `onOpenUrl: (url) => launchUrl(url, mode:

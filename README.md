@@ -29,6 +29,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
+| `packages/zt_reminders` | Flutter: local reminders (the phone's time zone, the app's notification channels, permission, and a sync that makes the phone's pending reminders match the app's list, one sync at a time) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
@@ -794,6 +795,31 @@ await places.collect();                         // on unlock and resume
 Keep reminders and "My places" in the app's own encrypted store and pass
 the full list to `sync` whenever it changes. iOS is not built yet.
 
+### Reminders (`packages/zt_reminders`)
+
+The local notifications part every reminding app repeated, on
+flutter_local_notifications 23: `initialize` sets the phone's time zone
+once and keeps the tap that launched the app, `createChannels` takes the
+app's own channel ids and names, `requestPermission` asks for notifications
+(and exact alarms when wanted), and `sync` makes the phone's pending
+reminders exactly the app's list, one sync at a time, with sign-out
+(`cancelAll`) stopping a running one. A separate package, so only apps that
+remind carry the plugin.
+
+```dart
+final reminders = ZtReminders.forThisPlatform(); // ZtMemoryNotifications in tests
+await reminders.sync([
+  ZtReminder.at(id: ztReminderId(key), at: due, title: title,
+      payload: noteId, channel: noteChannel, exact: true),
+  ZtReminder.repeating(id: 1010, repeat: const ZtRepeat.daily(22, 0),
+      title: l.bedtimeSoon, channel: sleepChannel),
+]);
+for (final tap in reminders.takeTaps()) { /* tap.payload, tap.action */ }
+```
+
+Notification ids and channel ids stay the app's own; see the package's
+README for moving an app.
+
 ### Ask ZT Assist (`packages/zt_assist`)
 
 ZT Assist holds the suite's AI model and runs it on the phone. Any other
@@ -1107,6 +1133,7 @@ guards) and `fastKdf`. Import it only from `test/`.
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
 (cd packages/zt_suite_items && flutter pub get && flutter test)
+(cd packages/zt_reminders && flutter pub get && flutter test)
 # Database: every migration plus the guard tests, on a plain Postgres 16
 (cd supabase && psql -v ON_ERROR_STOP=1 -f tests/00_supabase_stub.sql \
   $(for f in migrations/*.sql; do echo -f "$f"; done) -f tests/key_guard_test.sql \
