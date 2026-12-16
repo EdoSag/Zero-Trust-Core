@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -259,6 +261,37 @@ void main() {
       await tester.enterText(
           find.widgetWithText(TextField, 'Password'), password);
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settle(tester);
+      expect(find.text('HOME'), findsOneWidget);
+    });
+
+    testWidgets("the sign-in can't be closed while the account answers",
+        (tester) async {
+      final slow = _SlowSignIn();
+      account = AccountService(slow, params: fast, legacyParams: fast);
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+        await account.signOut();
+      });
+      slow.hold = true;
+      await tester.pumpWidget(app(allowLocal: false, signedOutHome: signedOut));
+      await settle(tester);
+      await tester.tap(find.text('SIGNED-OUT HOME'));
+      await settle(tester);
+      IconButton close() => tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close));
+      expect(close().onPressed, isNotNull);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Password'), password);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settle(tester);
+      expect(slow.waiting, isTrue);
+      expect(close().onPressed, isNull);
+
+      slow.answer.complete();
       await settle(tester);
       expect(find.text('HOME'), findsOneWidget);
     });
@@ -623,4 +656,21 @@ void main() {
         (await stores[ztLocalOwnerId]!.get('a'))!.json, {'title': 'Only here'});
     await settle(tester);
   });
+}
+
+/// Signs in only once the test answers, so it can look at the screen while
+/// the account is still working.
+class _SlowSignIn extends FakeBackend {
+  bool hold = false;
+  bool waiting = false;
+  final answer = Completer<void>();
+
+  @override
+  Future<void> signIn(String email, String authPassword) async {
+    if (hold) {
+      waiting = true;
+      await answer.future;
+    }
+    return super.signIn(email, authPassword);
+  }
 }

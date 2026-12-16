@@ -117,6 +117,10 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
   /// Stays on the sign-in screen until it hands back a result, even though
   /// the session is reported a moment earlier.
   late bool _signingIn = ref.read(accountServiceProvider).currentUserId == null;
+
+  /// While the sign-in screen waits on the account, it can't be closed:
+  /// the account would sign in with nothing left to open the vault.
+  final _signInBusy = ValueNotifier<bool>(false);
   UnlockResult? _awaitingRecoveryKey;
 
   /// "Not now" on the offer to move this device's data into the account;
@@ -145,6 +149,7 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _signInBusy.dispose();
     super.dispose();
   }
 
@@ -207,6 +212,9 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
       onKeepLocal: localExists
           ? () => ref.read(ztWantsSignInProvider.notifier).done()
           : null,
+      onBusyChanged: (busy) {
+        if (mounted) _signInBusy.value = busy;
+      },
     );
     final builder = widget.signedOutBuilder;
     return builder == null || localExists ? signIn : builder(context, signIn);
@@ -319,10 +327,13 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
             alignment: AlignmentDirectional.topStart,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: onClose,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _signInBusy,
+                builder: (context, busy, _) => IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: busy ? null : onClose,
+                ),
               ),
             ),
           ),
