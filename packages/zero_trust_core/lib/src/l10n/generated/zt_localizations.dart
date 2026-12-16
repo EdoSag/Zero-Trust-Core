@@ -1340,6 +1340,12 @@ abstract class ZtLocalizations {
   /// **'A check-up for a device that misbehaves'**
   String get taglineDoctor;
 
+  /// No description provided for @taglineWeather.
+  ///
+  /// In en, this message translates to:
+  /// **'The forecast, without sharing your location'**
+  String get taglineWeather;
+
   /// No description provided for @taglineMessages.
   ///
   /// In en, this message translates to:

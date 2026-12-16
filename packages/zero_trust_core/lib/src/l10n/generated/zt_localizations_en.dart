@@ -766,6 +766,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String get taglineDoctor => 'A check-up for a device that misbehaves';
 
   @override
+  String get taglineWeather => 'The forecast, without sharing your location';
+
+  @override
   String get taglineMessages => 'Texts and private chat';
 
   @override

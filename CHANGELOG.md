@@ -94,6 +94,12 @@ Upgrade notes list what an app must change.
   out where the phone cannot offer them. A result that sits on the
   settings home itself (an `inline` group) is scrolled into view and
   flashed, as a result on a group page already was.
+- ZT Weather joins the suite list (`ZtSuite.weather`, app id `weather`,
+  sky blue, `dev.sagron.zerotrustweather`), not offered in "Other
+  Zero-Trust apps" until it is released. Like ZT Doctor it has no account
+  (`hasAccount: false`): its places stay on the phone, so a full backup and
+  the sign-in handoff leave it out. It has no keys, so the release checks do
+  not list it.
 
 ## 1.3.0
 
