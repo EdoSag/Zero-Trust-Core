@@ -116,7 +116,7 @@ final class ZtNotify {
         try {
             nm.notify(id, b.build());
             return true;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException ex) {
             // Notifications switched off a moment ago, or a bad icon.
             return false;
         }
