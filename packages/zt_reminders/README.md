@@ -71,11 +71,14 @@ await reminders.cancelAll();            // sign-out
 - **One-time** reminders are instants, handed over in UTC, so the phone's
   zone setting can't move them. A time already past is not set.
 - **Repeating** ones come every day, or one day of the week, at a
-  wall-clock time in the phone's zone.
+  wall-clock time in the phone's zone. When the clocks skip that time on
+  the next day (spring forward), they start the day after, so the phone
+  keeps repeating the time asked for.
 - **Exact** alarms only where the reminder asks for one and the phone allows
   it; otherwise a few minutes late rather than failing.
 - **What counts as changed**: title, body, payload, time, repeat, channel,
-  or the phone's zone for a repeat. The sync keeps that on the phone with
+  buttons, silence, exact alarms allowed or taken away, or the phone's zone
+  for a repeat. The sync keeps that on the phone with
   the payload, so a reminder whose time moved is set again even when its id
   and text didn't change. A tap's payload comes back as the app set it.
 - `keep:` on `sync` leaves pending reminders the app sets itself alone (a
