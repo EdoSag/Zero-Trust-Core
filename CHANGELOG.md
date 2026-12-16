@@ -43,6 +43,58 @@ Upgrade notes list what an app must change.
   `zt_mail/notify` and `zt_privacy/daily` channels, cancel their old
   WorkManager work once, and declare `RECEIVE_BOOT_COMPLETED` (WorkManager
   added it for them before).
+- **One quick-add reader for a typed line** (new pure-Dart package
+  `packages/zt_quick_add`). `parseQuickAdd` reads "Lunch with Dana
+  tomorrow at 1" or "להתקשר לאמא מחר ב-18:00" into a `QuickAdd`: title,
+  start and end (or a task's `due`), length, `RecurrenceRule`, place, and
+  for tasks a `Priority` and tags. It is ZT Calendar's and ZT Tasks'
+  readers made one, with both apps' tests; where they read a line
+  differently the safer reading is kept (listed in its README). ZT
+  Assist's `findDay`, `findTime` and `findLength` move in beside it
+  unchanged, with Assist's tests.
+  **Upgrade notes:** optional; an app builds unchanged. To move: ZT
+  Calendar calls `parseQuickAdd(..., readTags: false)` and reads
+  `minutes` where it read `lengthMinutes`; ZT Tasks calls
+  `parseQuickAdd(..., readPlace: false)` and maps `rule` and `priority` to
+  its own types; ZT Assist imports the readers from here and deletes
+  `lib/actions/words.dart`. A few lines read differently from before in
+  Calendar (a short weekday like "sun" needs "on", a weekday is never
+  today, "next friday" skips this week, "1.5" and "13.30" stay text) and
+  in Tasks (a range like "1-2pm" is read, "tonight 9pm" is 21:00).
+
+- **One calendar-file reader and one holiday feed list** (in
+  `packages/zt_recurrence`). `IcsFile.parse` reads an .ics export, feed
+  or emailed invite into `IcsEvent`s (with `IcsTime`, `IcsPerson`,
+  `IcsAlarm`, `IcsZone`), and `icsLines`, `icsText`, `icsEscape`,
+  `icsParam` and `icsFold` are the line layer for reading and writing. It
+  replaces ZT Calendar's `lib/ics/ics.dart` reader, ZT Mail's
+  `lib/suite/invite.dart` reader and ZT Clock's holiday parser, taking the
+  strictest handling of each case: escapes in one pass, zone names from
+  the database (with Outlook's and Thunderbird's forms) and then from the
+  file's own VTIMEZONE, alarm lines kept apart from the event's, days that
+  don't exist refused. `HolidayFeed.all` is the feed list Calendar and
+  Clock both carried, and `Holiday.parseAll` Clock's reading of a feed
+  into days off, with the same stored keys.
+  **Upgrade notes:** optional; an app builds unchanged. To move: Calendar,
+  Mail and Clock map `IcsFile` events to their own models and delete their
+  readers; Calendar and Clock use `HolidayFeed.all` (Clock: `uri` where it
+  used `url`). ZT Mail now reads a zone the invite doesn't describe but the
+  database knows (`Asia/Jerusalem`) in that zone, where it showed the
+  written time.
+
+- **Repeating-event rules in their own pure-Dart package**
+  (`packages/zt_recurrence`). `RecurrenceRule`, `Frequency` and
+  `WeekdayNum` move out of zt_suite_items, which now depends on the new
+  package and re-exports it, so every import keeps working. It is ZT
+  Calendar's copy with ZT Phone's way of starting near the range asked for:
+  two periods short instead of one, whole weeks counted from the start so
+  the week's first day can't push it too far, and the step cap counted from
+  where it starts, so a daily series from centuries back still reaches
+  today. The dates are the same as before; a fixed set of rules from the
+  Calendar, Clock and Phone tests checks them.
+  **Upgrade notes:** optional; an app builds unchanged. To move: ZT
+  Calendar, Clock and Phone can delete their own `recurrence.dart` and
+  import `package:zt_recurrence/zt_recurrence.dart` (or zt_suite_items).
 - **One reminders package** (`zt_reminders`, new). Calendar, Contacts,
   Fitness, Meds, Notes, Quests, Tasks, Time and Wallet each wrap
   flutter_local_notifications themselves, on three majors. `ZtReminders`
