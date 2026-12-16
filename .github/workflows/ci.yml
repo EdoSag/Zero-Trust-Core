@@ -91,7 +91,10 @@ jobs:
             awk -v c="bz.zerotrust.core.$c\"" 'BEGIN { RS = "<" } /^receiver/ && index($0, c)' "$m" | grep -q 'android:enabled="false"'
           done
           # An app that doesn't use them gains no permission from the core.
-          ! grep -E 'RECEIVE_BOOT_COMPLETED|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT' "$m"
+          # (Only <uses-permission> tags: the restart receiver listens for
+          # SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, which is no permission.)
+          ! awk 'BEGIN { RS = "<" } /^uses-permission/' "$m" \
+            | grep -E 'android.permission.(RECEIVE_BOOT_COMPLETED|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT)"'
 
   zt_sharing_ui:
     runs-on: ubuntu-latest
