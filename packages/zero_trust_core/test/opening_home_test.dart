@@ -24,6 +24,13 @@ void main() {
     retry: (_, __) => null,
   );
 
+  /// The strings load before the first screen shows.
+  Future<void> loaded(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await tester.pump();
+    }
+  }
+
   Widget app({
     String Function(BuildContext, Object)? errorText,
     WidgetBuilder? loading,
@@ -55,6 +62,7 @@ void main() {
     final opened = Completer<String>();
     open = () => opened.future;
     await tester.pumpWidget(app());
+    await loaded(tester);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     opened.complete('notes');
     await tester.pumpAndSettle();
@@ -65,6 +73,7 @@ void main() {
     final opened = Completer<String>();
     open = () => opened.future;
     await tester.pumpWidget(app(loading: (_) => const Text('OPENING')));
+    await loaded(tester);
     expect(find.text('OPENING'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     opened.complete('notes');
@@ -103,7 +112,8 @@ void main() {
       (tester) async {
     open = () async => throw const VaultIsLocked();
     await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
+    // The spinner keeps turning, so no pumpAndSettle.
+    await loaded(tester);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
