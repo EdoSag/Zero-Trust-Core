@@ -6,6 +6,25 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One quick-add reader for a typed line** (new pure-Dart package
+  `packages/zt_quick_add`). `parseQuickAdd` reads "Lunch with Dana
+  tomorrow at 1" or "להתקשר לאמא מחר ב-18:00" into a `QuickAdd`: title,
+  start and end (or a task's `due`), length, `RecurrenceRule`, place, and
+  for tasks a `Priority` and tags. It is ZT Calendar's and ZT Tasks'
+  readers made one, with both apps' tests; where they read a line
+  differently the safer reading is kept (listed in its README). ZT
+  Assist's `findDay`, `findTime` and `findLength` move in beside it
+  unchanged, with Assist's tests.
+  **Upgrade notes:** optional; an app builds unchanged. To move: ZT
+  Calendar calls `parseQuickAdd(..., readTags: false)` and reads
+  `minutes` where it read `lengthMinutes`; ZT Tasks calls
+  `parseQuickAdd(..., readPlace: false)` and maps `rule` and `priority` to
+  its own types; ZT Assist imports the readers from here and deletes
+  `lib/actions/words.dart`. A few lines read differently from before in
+  Calendar (a short weekday like "sun" needs "on", a weekday is never
+  today, "next friday" skips this week, "1.5" and "13.30" stay text) and
+  in Tasks (a range like "1-2pm" is read, "tonight 9pm" is 21:00).
+
 - **One calendar-file reader and one holiday feed list** (in
   `packages/zt_recurrence`). `IcsFile.parse` reads an .ics export, feed
   or emailed invite into `IcsEvent`s (with `IcsTime`, `IcsPerson`,
