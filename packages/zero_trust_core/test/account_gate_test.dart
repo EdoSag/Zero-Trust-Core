@@ -42,6 +42,9 @@ void main() {
     Widget? home,
     Future<void> Function(UnlockResult)? beforeOpen,
     ZtBackupFiles? backupFiles,
+    WidgetBuilder? signedOutHome,
+    VoidCallback? onClose,
+    bool popOnLock = true,
   }) =>
       ProviderScope(
         key: UniqueKey(),
@@ -84,6 +87,9 @@ void main() {
             allowLocal: allowLocal,
             beforeOpen: beforeOpen,
             passwordResetRedirectTo: 'app://reset',
+            signedOutHome: signedOutHome,
+            onClose: onClose,
+            popOnLock: popOnLock,
             home: (_) => home ?? const Scaffold(body: Text('HOME')),
           ),
         ),
@@ -215,6 +221,99 @@ void main() {
 
     expect(find.text('Use without an account'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
+
+  group('an app that works signed out', () {
+    Widget signedOut(BuildContext context) => Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () => ref.read(ztWantsSignInProvider.notifier).ask(),
+              child: const Text('SIGNED-OUT HOME'),
+            ),
+          ),
+        );
+
+    testWidgets('opens signed out, and signs in on request', (tester) async {
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+        await account.signOut();
+      });
+      await tester.pumpWidget(app(allowLocal: false, signedOutHome: signedOut));
+      await settle(tester);
+      expect(find.text('SIGNED-OUT HOME'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsNothing);
+
+      await tester.tap(find.text('SIGNED-OUT HOME'));
+      await settle(tester);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+
+      // The close button goes back to the app.
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      expect(find.text('SIGNED-OUT HOME'), findsOneWidget);
+
+      await tester.tap(find.text('SIGNED-OUT HOME'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Password'), password);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settle(tester);
+      expect(find.text('HOME'), findsOneWidget);
+    });
+
+    testWidgets('signed in and locked still asks to unlock', (tester) async {
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+      });
+      await tester.pumpWidget(app(allowLocal: false, signedOutHome: signedOut));
+      await settle(tester);
+      expect(find.text('Zero-Trust Notes is locked'), findsOneWidget);
+      expect(find.byTooltip('Close'), findsNothing);
+    });
+  });
+
+  group('an account on its own page', () {
+    testWidgets('the sign-in and unlock screens can be closed', (tester) async {
+      var closed = 0;
+      await tester.pumpWidget(app(allowLocal: false, onClose: () => closed++));
+      await settle(tester);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      expect(closed, 1);
+
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+      });
+      await tester.pumpWidget(app(allowLocal: false, onClose: () => closed++));
+      await settle(tester);
+      expect(find.text('Zero-Trust Notes is locked'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      expect(closed, 2);
+    });
+
+    testWidgets('a lock leaves the pages above the gate to the app',
+        (tester) async {
+      await tester.pumpWidget(app(popOnLock: false));
+      await settle(tester);
+      await tester
+          .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+      await settle(tester);
+      expect(find.text('HOME'), findsOneWidget);
+
+      Navigator.of(tester.element(find.text('HOME'))).push(
+          MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('EDITOR'))));
+      await settle(tester);
+      ProviderScope.containerOf(tester.element(find.text('EDITOR')))
+          .read(vaultControllerProvider.notifier)
+          .lock();
+      await settle(tester);
+      expect(find.text('EDITOR'), findsOneWidget);
+    });
   });
 
   testWidgets('beforeOpen sees the key, and which kind it is, before the app',
