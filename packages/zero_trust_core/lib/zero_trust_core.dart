@@ -15,6 +15,7 @@ export 'src/attachments/attachment_cache.dart';
 export 'src/attachments/database_attachment_cache.dart';
 export 'src/attachments/attachment_providers.dart';
 export 'src/attachments/zt_attachments.dart';
+export 'src/app/zt_run_app.dart';
 export 'src/billing/zt_billing_store.dart';
 export 'src/billing/zt_plan.dart';
 export 'src/account/account_service.dart';

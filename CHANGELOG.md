@@ -6,6 +6,22 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One startup call** (`ztRunApp`). It replaces the body of each app's
+  `main()`: `beforeStart`, the language from Settings, the account server
+  (`ZtServer`, `ZtServer.fromEnv`), `ZtEmailLinks` with the app's
+  `linkHandlers`, `prepare` for set-up that returns overrides, then
+  `runApp` with the app's config. The language now always loads before the
+  server, as ZT Family, Meds and Browser already do; it only reads this
+  phone's settings. No `server` means no account: `ZtNoAccountBackend`
+  replaces the `NoAccountBackend` that ZT Weather, Doctor and Clock each
+  carry. `needsServer: false` starts an app that works signed out without
+  its server (ZT Clock, Gallery); `onStartupError` shows a screen when the
+  start fails (ZT Tasks).
+  **Upgrade notes:** optional; an app builds unchanged. To move: make
+  `main()` one `ztRunApp(...)` call, put work that must come first in
+  `beforeStart` and the rest in `prepare`, and delete the app's own
+  `NoAccountBackend`. Use `publishableKey` (`fromEnv` does); ZT Contacts and
+  Tasks still pass the old `anonKey` name.
 - **One listener for the links in account emails** (`ZtEmailLinks`). It
   replaces the `email_links.dart` / `incoming_links.dart` each app carries.
   It takes the strictest of the app copies (ZT Keyboard's): only `https`
