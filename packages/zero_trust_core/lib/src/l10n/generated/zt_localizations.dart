@@ -1364,6 +1364,12 @@ abstract class ZtLocalizations {
   /// **'Private email for all your accounts'**
   String get taglineMail;
 
+  /// No description provided for @taglineFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone\'s files and an encrypted vault'**
+  String get taglineFiles;
+
   /// Settings row: the account's plan, e.g. 'Plan: Free'
   ///
   /// In en, this message translates to:

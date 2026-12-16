@@ -7,6 +7,7 @@ Apps built on it: [Notes](https://github.com/EdoSag/Zero-Trust-Notes), [Tasks](h
 [Privacy](https://github.com/EdoSag/Zero-Trust-Privacy),
 [Messages](https://github.com/EdoSag/Zero-Trust-Messages),
 [Wallet](https://github.com/EdoSag/Zero-Trust-Wallet),
+[Files](https://github.com/EdoSag/Zero-Trust-Files),
 and the early [Mail](https://github.com/EdoSag/Zero-Trust-Mail). On the phone
 each is called "ZT <App>"; in stores and on release pages, "Zero-Trust <App>".
 
@@ -27,7 +28,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
-| `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend and a live encrypted copy) |
+| `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
 | `supabase/migrations` | The only schema source of truth for the shared Supabase project |
@@ -317,6 +318,20 @@ unawaited(ZtEmailLinks.listen(
   intent filter for `https://zerotrust.bz/auth/<appId>/`.
 - On the web it does nothing; the Site URL is used.
 
+Invite links (`https://zerotrust.bz/join/...`: a ZT Family circle, a ZT
+Fitness challenge) usually arrive before the person has unlocked. On
+Android the core keeps them until the app takes them:
+
+```dart
+ZtJoinLinks.instance.arrived.listen((_) => openWaitingInvites());
+// Once unlocked, and on each `arrived`:
+for (final link in await ZtJoinLinks.instance.take()) { ... }
+```
+
+Only `https` links to `zerotrust.bz/join` are kept, each once (a rotation
+doesn't add it again). The app keeps its App Links intent filter for them
+and needs no Android code of its own.
+
 ### Account safety
 
 - **Email confirmation.** With "Confirm email" on in Supabase Auth,
@@ -421,6 +436,20 @@ notes.watch(store);                     // Stream<List<Note>>
 await notes.save(sync, store, note);    // synced to every device
 await notes.newerItems(store);          // "Update the app to see N items"
 ```
+
+For a provider, `ztWatchCollection(ref, notes)` watches the unlocked vault's
+store (one read on a test's in-memory store, which reports no changes);
+`notes.watchAny(store)` does the same for a store in hand.
+
+An item that is one per name (a day's totals, a call in the history) needs
+the same id on every device without showing the name to the server:
+`ZtItemIds.keyed(idKey, 'day:2026-11-09')`, with the key from
+`ZtItemIds.deriveKey(appKey, 'zt/<app>/item-id/v1')`. A plain hash of the
+name would let the server test guesses.
+
+For simple questions and notices, `ztConfirm(context, title:, body:,
+action:, destructive:)` and `ztShowSnack(context, text)` look the same in
+every app.
 
 ### Sharing between Zero-Trust users (shared spaces)
 
@@ -559,6 +588,26 @@ The engine runs on a `ReadOnlySyncBackend`, so an upload throws instead of
 reaching the account. `writable: true` is only for an app that writes the
 sibling's items itself (ZT Calendar creating a note). A copy the key can't
 read is moved aside and pulled again; deleting it loses nothing.
+
+The items themselves have typed readers, so every app reads a sibling's JSON
+the same way (and keeps reading it when a newer version adds fields):
+
+| Reader | Items | Notes |
+| --- | --- | --- |
+| `SuiteTask`, `SuiteTaskList` | ZT Tasks | `isLive` leaves out archived and trashed tasks; `hasTime`; `newJson` and `completedJson` write what ZT Tasks writes |
+| `SuiteNote` | ZT Notes | `isLive` leaves out archived, locked and trashed notes; `newJson` |
+| `SuiteContact` | ZT Contacts | one naming rule (display name, first and last, company, email, phone); trashed contacts skipped; birthdays with or without a year |
+| `SuiteEvent`, `SuiteEvents.between` | ZT Calendar | repeating events expand in their own time zone, keep all-day lengths in days, and leave out changed occurrences; `RecurrenceRule` is ZT Calendar's |
+| `CameraMedia`, `CameraAlbum` | ZT Camera vault backup | with `cameraMediaCollection` and `cameraAlbumCollection` |
+
+```dart
+final tasks = [
+  for (final i in await mirror.read())
+    if (SuiteTask.fromItem(i.itemId, i.json) case final t? when t.isLive) t,
+];
+final title = task.displayTitle(l10n.untitledTask); // the reader's language
+final week = SuiteEvents.between(events, now, now.add(const Duration(days: 7)));
+```
 
 ### Place reminders (`packages/zt_places`)
 
@@ -883,6 +932,12 @@ Android widgets in every app use the shared look in
 `android-widget-kit/apply.sh <app repo> <accent>`.
 
 ## Tests
+
+An app's own tests use the core's fakes from
+`package:zero_trust_core/testing.dart`: `FakeAccountBackend` (the account
+server in memory; `FakeAccountBackendWithEvents` also reports sign-ins and
+sign-outs), `FakeSyncBackend` (`vault_items` in memory, with the server's
+guards) and `fastKdf`. Import it only from `test/`.
 
 ```bash
 (cd packages/zt_crypto && dart pub get && dart test)
