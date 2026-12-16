@@ -63,9 +63,25 @@ dependencies:
 ProviderScope(
   overrides: [ztAppConfigProvider.overrideWithValue(
     const ZtAppConfig(appId: 'notes', displayName: 'Zero-Trust Notes'))],
-  child: MaterialApp(theme: ZtTheme.light(), darkTheme: ZtTheme.dark(), home: ...),
+  child: ZtAppFrame(
+    title: 'ZT Notes',
+    localizationsDelegates: const [AppL10n.delegate],
+    home: const AppGate(),
+  ),
 );
 ```
+
+### The app frame
+
+`ZtAppFrame` is the `MaterialApp` every app draws itself in: the suite's
+theme (`ZtThemeBuilder`: accent, dynamic colour, dark mode), the language
+from Settings (`ztLanguageProvider`, English and Hebrew), the app's own
+strings in front of the suite's, the sign-in hand-off
+(`ZtSignInHandoffScope` around `home`), and auto-lock's touch listener on
+every route. `builder` wraps every route inside that listener, for an app
+that keeps something in step above its screens; `navigatorKey` is for an
+app that pushes a screen from outside the tree. An app with no account
+sets `signInHandoff: false` and `autoLock: false`.
 
 ### Shared screens
 

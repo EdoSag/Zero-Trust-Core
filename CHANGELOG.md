@@ -6,6 +6,19 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **One app frame** (`ZtAppFrame`). It replaces the `ZtThemeBuilder` →
+  `MaterialApp` block in each app's `main.dart`: theme, language, the app's
+  strings in front of the suite's, the sign-in hand-off around `home`, and
+  auto-lock's touch listener on every route. `builder`, `navigatorKey` and
+  `debugShowCheckedModeBanner` cover what ZT Notes, Fitness, Messages,
+  Phone and Camera add; `signInHandoff: false` and `autoLock: false` are for
+  an app with no account (ZT Weather, Doctor). The touch listener now also
+  counts a touch on a part of the screen that nothing draws on, as ZT Tasks'
+  does.
+  **Upgrade notes:** optional; an app builds unchanged. To move: return
+  `ZtAppFrame(title: ..., localizationsDelegates: [AppL10n.delegate],
+  home: ...)` from the app widget and delete its `ZtThemeBuilder`,
+  `MaterialApp` and `Listener`.
 - **One listener for the links in account emails** (`ZtEmailLinks`). It
   replaces the `email_links.dart` / `incoming_links.dart` each app carries.
   It takes the strictest of the app copies (ZT Keyboard's): only `https`
