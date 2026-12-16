@@ -449,5 +449,6 @@
   "kwUpdates": "עדכון גרסה חדש",
   "kwHelp": "עזרה תמיכה יצירת קשר משוב",
   "autoLockSummary": "נעילה אוטומטית: {choice}",
-  "otherAppsSummary": "{count} אפליקציות, חשבון אחד"
+  "otherAppsSummary": "{count} אפליקציות, חשבון אחד",
+  "tryAgain": "לנסות שוב"
 }

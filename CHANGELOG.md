@@ -18,6 +18,56 @@ Upgrade notes list what an app must change.
   `url_launcher` import if nothing else uses it. An app that wants the links
   hidden can no longer leave out `onOpenUrl` for that; none does today.
 
+- **One screen behind the unlock while the app's store opens**
+  (`ZtOpeningHome`). Contacts, Notes, Tasks and Fitness each carry the same
+  screen: a spinner, the error with a Try again button, then the home. It
+  now takes the provider that opens the store, the app's own error words
+  and, if it wants one, its own loading screen. The button is off while a
+  new try is running. Core gains the `tryAgain` string (English and Hebrew).
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  the `switch` on the store provider in the app's gate with
+  `ZtOpeningHome(opening: ..., errorText: ..., home: ...)`. Keep the app's
+  own `tryAgain` string if other screens use it.
+
+- **`ZtAccountGate` for apps where the account is optional or on its own
+  page.** `signedOutHome` opens the app signed out and shows the sign-in
+  screen, with a close button, once `ztWantsSignInProvider` asks for it
+  (ZT Gallery, Clock). `onClose` puts a close button on the sign-in and
+  unlock screens, and `popOnLock: false` stops a lock from popping the page
+  that holds the gate (ZT Camera, Keyboard). ZT Wallet's gate needs nothing
+  new: `allowLocal: false` and `onSignedOut` cover it.
+  **Upgrade notes:** optional; the defaults behave as before. ZT Clock's
+  silent first-run vault on this phone is not covered yet; it keeps its own
+  gate until its pilot.
+- **One startup call** (`ztRunApp`). It replaces the body of each app's
+  `main()`: `beforeStart`, the language from Settings, the account server
+  (`ZtServer`, `ZtServer.fromEnv`), `ZtEmailLinks` with the app's
+  `linkHandlers`, `prepare` for set-up that returns overrides, then
+  `runApp` with the app's config. The language now always loads before the
+  server, as ZT Family, Meds and Browser already do; it only reads this
+  phone's settings. No `server` means no account: `ZtNoAccountBackend`
+  replaces the `NoAccountBackend` that ZT Weather, Doctor and Clock each
+  carry. `needsServer: false` starts an app that works signed out without
+  its server (ZT Clock, Gallery); `onStartupError` shows a screen when the
+  start fails (ZT Tasks).
+  **Upgrade notes:** optional; an app builds unchanged. To move: make
+  `main()` one `ztRunApp(...)` call, put work that must come first in
+  `beforeStart` and the rest in `prepare`, and delete the app's own
+  `NoAccountBackend`. Use `publishableKey` (`fromEnv` does); ZT Contacts and
+  Tasks still pass the old `anonKey` name.
+- **One app frame** (`ZtAppFrame`). It replaces the `ZtThemeBuilder` →
+  `MaterialApp` block in each app's `main.dart`: theme, language, the app's
+  strings in front of the suite's, the sign-in hand-off around `home`, and
+  auto-lock's touch listener on every route. `builder`, `navigatorKey` and
+  `debugShowCheckedModeBanner` cover what ZT Notes, Fitness, Messages,
+  Phone and Camera add; `signInHandoff: false` and `autoLock: false` are for
+  an app with no account (ZT Weather, Doctor). The touch listener now also
+  counts a touch on a part of the screen that nothing draws on, as ZT Tasks'
+  does.
+  **Upgrade notes:** optional; an app builds unchanged. To move: return
+  `ZtAppFrame(title: ..., localizationsDelegates: [AppL10n.delegate],
+  home: ...)` from the app widget and delete its `ZtThemeBuilder`,
+  `MaterialApp` and `Listener`.
 - **Invite links are kept by the core** (`ZtJoinLinks`). On Android the
   core's plugin keeps the `https://zerotrust.bz/join/...` links the app was
   opened with until the unlocked app takes them, as the `zt_<app>/links`

@@ -963,5 +963,6 @@
   "autoLockSummary": "Auto-lock: {choice}",
   "@autoLockSummary": {"placeholders": {"choice": {"type": "String"}}},
   "otherAppsSummary": "{count} apps, one account",
-  "@otherAppsSummary": {"placeholders": {"count": {"type": "int"}}}
+  "@otherAppsSummary": {"placeholders": {"count": {"type": "int"}}},
+  "tryAgain": "Try again"
 }

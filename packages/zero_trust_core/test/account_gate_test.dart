@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +44,9 @@ void main() {
     Widget? home,
     Future<void> Function(UnlockResult)? beforeOpen,
     ZtBackupFiles? backupFiles,
+    WidgetBuilder? signedOutHome,
+    VoidCallback? onClose,
+    bool popOnLock = true,
   }) =>
       ProviderScope(
         key: UniqueKey(),
@@ -84,6 +89,9 @@ void main() {
             allowLocal: allowLocal,
             beforeOpen: beforeOpen,
             passwordResetRedirectTo: 'app://reset',
+            signedOutHome: signedOutHome,
+            onClose: onClose,
+            popOnLock: popOnLock,
             home: (_) => home ?? const Scaffold(body: Text('HOME')),
           ),
         ),
@@ -215,6 +223,135 @@ void main() {
 
     expect(find.text('Use without an account'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
+
+  group('an app that works signed out', () {
+    Widget signedOut(BuildContext context) => Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () => ref.read(ztWantsSignInProvider.notifier).ask(),
+              child: const Text('SIGNED-OUT HOME'),
+            ),
+          ),
+        );
+
+    testWidgets('opens signed out, and signs in on request', (tester) async {
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+        await account.signOut();
+      });
+      await tester.pumpWidget(app(allowLocal: false, signedOutHome: signedOut));
+      await settle(tester);
+      expect(find.text('SIGNED-OUT HOME'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsNothing);
+
+      await tester.tap(find.text('SIGNED-OUT HOME'));
+      await settle(tester);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+
+      // The close button goes back to the app.
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      expect(find.text('SIGNED-OUT HOME'), findsOneWidget);
+
+      await tester.tap(find.text('SIGNED-OUT HOME'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Password'), password);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settle(tester);
+      expect(find.text('HOME'), findsOneWidget);
+    });
+
+    testWidgets("the sign-in can't be closed while the account answers",
+        (tester) async {
+      final slow = _SlowSignIn();
+      account = AccountService(slow, params: fast, legacyParams: fast);
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+        await account.signOut();
+      });
+      slow.hold = true;
+      await tester.pumpWidget(app(allowLocal: false, signedOutHome: signedOut));
+      await settle(tester);
+      await tester.tap(find.text('SIGNED-OUT HOME'));
+      await settle(tester);
+      IconButton close() => tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close));
+      expect(close().onPressed, isNotNull);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Password'), password);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      // The button's spinner keeps turning, so fixed steps, no settling.
+      for (var i = 0; i < 20 && !slow.waiting; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(slow.waiting, isTrue);
+      expect(close().onPressed, isNull);
+
+      slow.answer.complete();
+      await settle(tester);
+      expect(find.text('HOME'), findsOneWidget);
+    });
+
+    testWidgets('signed in and locked still asks to unlock', (tester) async {
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+      });
+      await tester.pumpWidget(app(allowLocal: false, signedOutHome: signedOut));
+      await settle(tester);
+      expect(find.text('Zero-Trust Notes is locked'), findsOneWidget);
+      expect(find.byTooltip('Close'), findsNothing);
+    });
+  });
+
+  group('an account on its own page', () {
+    testWidgets('the sign-in and unlock screens can be closed', (tester) async {
+      var closed = 0;
+      await tester.pumpWidget(app(allowLocal: false, onClose: () => closed++));
+      await settle(tester);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      expect(closed, 1);
+
+      await tester.runAsync(() async {
+        final r = await account.signUp(email: email, password: password);
+        r.dek.fillRange(0, r.dek.length, 0);
+      });
+      await tester.pumpWidget(app(allowLocal: false, onClose: () => closed++));
+      await settle(tester);
+      expect(find.text('Zero-Trust Notes is locked'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      expect(closed, 2);
+    });
+
+    testWidgets('a lock leaves the pages above the gate to the app',
+        (tester) async {
+      await tester.pumpWidget(app(popOnLock: false));
+      await settle(tester);
+      await tester
+          .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+      await settle(tester);
+      expect(find.text('HOME'), findsOneWidget);
+
+      Navigator.of(tester.element(find.text('HOME'))).push(
+          MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('EDITOR'))));
+      await settle(tester);
+      ProviderScope.containerOf(tester.element(find.text('EDITOR')))
+          .read(vaultControllerProvider.notifier)
+          .lock();
+      await settle(tester);
+      expect(find.text('EDITOR'), findsOneWidget);
+    });
   });
 
   testWidgets('beforeOpen sees the key, and which kind it is, before the app',
@@ -524,4 +661,21 @@ void main() {
         (await stores[ztLocalOwnerId]!.get('a'))!.json, {'title': 'Only here'});
     await settle(tester);
   });
+}
+
+/// Signs in only once the test answers, so it can look at the screen while
+/// the account is still working.
+class _SlowSignIn extends FakeBackend {
+  bool hold = false;
+  bool waiting = false;
+  final answer = Completer<void>();
+
+  @override
+  Future<void> signIn(String email, String authPassword) async {
+    if (hold) {
+      waiting = true;
+      await answer.future;
+    }
+    return super.signIn(email, authPassword);
+  }
 }

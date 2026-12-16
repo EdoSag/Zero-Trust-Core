@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/zt_l10n.dart';
@@ -42,6 +44,7 @@ class ZtSignInScreen extends ConsumerStatefulWidget {
     this.allowLocal = false,
     this.localFirst = false,
     this.onKeepLocal,
+    this.onBusyChanged,
   });
 
   final void Function(UnlockResult result) onUnlocked;
@@ -67,6 +70,10 @@ class ZtSignInScreen extends ConsumerStatefulWidget {
   /// to sign in: shows "Keep using without an account" to go back.
   final VoidCallback? onKeepLocal;
 
+  /// Told when a sign-in, sign-up or hand-off starts and ends, so whoever
+  /// shows this screen can keep it up until the account answers.
+  final ValueChanged<bool>? onBusyChanged;
+
   @override
   ConsumerState<ZtSignInScreen> createState() => _ZtSignInScreenState();
 }
@@ -77,7 +84,14 @@ class _ZtSignInScreenState extends ConsumerState<ZtSignInScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _creating = false;
-  bool _busy = false;
+  bool _busyNow = false;
+  bool get _busy => _busyNow;
+  set _busy(bool busy) {
+    if (busy == _busyNow) return;
+    _busyNow = busy;
+    widget.onBusyChanged?.call(busy);
+  }
+
   bool _obscure = true;
   String? _error;
   String? _info;
@@ -120,6 +134,12 @@ class _ZtSignInScreenState extends ConsumerState<ZtSignInScreen> {
 
   @override
   void dispose() {
+    // Gone mid-way: no longer busy here. After this frame, as the tree is
+    // being taken down now.
+    final onBusyChanged = widget.onBusyChanged;
+    if (_busyNow && onBusyChanged != null) {
+      scheduleMicrotask(() => onBusyChanged(false));
+    }
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
