@@ -155,8 +155,11 @@ before the first sign-in; `ztOnboardingSeenProvider` says whether it has.
 `ZtSignInScreen(offerBiometrics: true)` offers fingerprint or face unlock
 right after signing in, without asking for the password again.
 
-Settings links: `privacyPolicyUrl`, `termsUrl` and `supportUrl` (all opened
-through `onOpenUrl`); "Open-source licences" is always there.
+Settings links: `privacyPolicyUrl`, `termsUrl` and `supportUrl`; "Open-source
+licences" is always there. The links open in the browser (or the app that
+handles them, such as mail for a `mailto:` link) through
+`ztOpenExternalUrlProvider`; pass `onOpenUrl` only to open them another way.
+`ZtPlansScreen` opens its terms link the same way.
 `onDataExported` adds "Export my data": a decrypted ZIP of every item and
 attachment (`ZtDataExporter`), handed to the app to share.
 
@@ -861,8 +864,8 @@ Android) check for a newer release themselves; store builds never do.
 `ZtThemeBuilder` gives every app the same theme: brand indigo, the app's
 accent from `ZtSuite`, remembered light/dark/system, and optional wallpaper
 colours. `ZtBrandMark(app: ZtSuite.notes)` is the app mark; `ZtSpacing` the
-spacing steps. Settings shows "How your data is protected" and, with
-`onOpenUrl`, the other Zero-Trust apps.
+spacing steps. Settings shows "How your data is protected" and the other
+Zero-Trust apps (`showOtherApps`).
 
 ### Tablets and foldables (S-11)
 

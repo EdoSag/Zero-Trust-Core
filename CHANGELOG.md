@@ -6,6 +6,18 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Settings links open without the app passing an opener.** Every app
+  passed the same `onOpenUrl: (url) => launchUrl(url, mode:
+  LaunchMode.externalApplication)`. `ZtSettingsPage` and `ZtPlansScreen` now
+  do that themselves through `ztOpenExternalUrlProvider` when `onOpenUrl` is
+  null, so help, privacy, terms, the other apps and the sponsor row show in
+  every app. This turns on the links in ZT Messages' web settings, which
+  passed no opener and so showed none.
+  **Upgrade notes:** optional; an app builds unchanged. To move: drop
+  `onOpenUrl` from `ZtSettingsPage` and `ZtPlansScreen`, and the
+  `url_launcher` import if nothing else uses it. An app that wants the links
+  hidden can no longer leave out `onOpenUrl` for that; none does today.
+
 - **One screen behind the unlock while the app's store opens**
   (`ZtOpeningHome`). Contacts, Notes, Tasks and Fitness each carry the same
   screen: a spinner, the error with a Try again button, then the home. It

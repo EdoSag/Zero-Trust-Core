@@ -214,15 +214,30 @@ void main() {
       ]);
     });
 
-    testWidgets(
-        'links hidden without a way to open them; licences always there',
+    testWidgets('without onOpenUrl, links open outside the app',
         (tester) async {
       await account.signUp(email: email, password: password);
-      await tester.pumpWidget(app(ZtSettingsPage(onSignedOut: () {})));
+      final opened = <Uri>[];
+      await tester.pumpWidget(app(
+        ZtSettingsPage(onSignedOut: () {}),
+        extra: [
+          ztOpenExternalUrlProvider.overrideWithValue((url) async {
+            opened.add(url);
+            return true;
+          }),
+        ],
+      ));
       await settle(tester);
       await openSettingsGroup(tester, aboutGroup);
-      expect(find.text('Terms of use'), findsNothing);
-      expect(find.text('Help and feedback'), findsNothing);
+      for (final label in ['Help and feedback', 'Terms of use']) {
+        await tester.scrollUntilVisible(find.text(label), 100);
+        await tester.tap(find.text(label));
+        await tester.pump();
+      }
+      expect(opened.map((u) => u.toString()), [
+        'https://zerotrust.bz/support/',
+        'https://zerotrust.bz/terms/',
+      ]);
       await tester.scrollUntilVisible(find.text('Open-source licences'), 100);
       expect(find.text('Open-source licences'), findsOneWidget);
     });

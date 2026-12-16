@@ -46,6 +46,7 @@ import 'zt_settings_group.dart';
 import 'zt_storage_tile.dart';
 import 'zt_sync_status_tile.dart';
 import 'zt_updates_tiles.dart';
+import '../../update/zt_update.dart' show ztOpenExternalUrlProvider;
 import '../layout/zt_adaptive.dart';
 
 /// Privacy policy every Zero-Trust app links to from Settings.
@@ -124,8 +125,7 @@ class ZtSettingsPage extends ConsumerStatefulWidget {
 
   final String? version;
 
-  /// Store requirement. Each link row shows only with [onOpenUrl] set.
-  /// Defaults to [ztPrivacyPolicyUrl] on zerotrust.bz.
+  /// Store requirement. Defaults to [ztPrivacyPolicyUrl] on zerotrust.bz.
   final Uri? privacyPolicyUrl;
 
   /// Terms of use. Defaults to [ztTermsUrl].
@@ -135,6 +135,9 @@ class ZtSettingsPage extends ConsumerStatefulWidget {
   /// [ztSupportUrl].
   final Uri? supportUrl;
 
+  /// Opens the links (help, privacy, terms, other apps, sponsor). Defaults
+  /// to the browser or the app that handles the link
+  /// ([ztOpenExternalUrlProvider]).
   final void Function(Uri url)? onOpenUrl;
 
   /// Shows [ZtSyncStatusTile] on the Account page and the sync state on
@@ -156,11 +159,11 @@ class ZtSettingsPage extends ConsumerStatefulWidget {
 
   /// Lists the suite's other apps (same account) with a link to each
   /// ([ZtSuiteApp.storeUrl]: the website's install page until the app is on
-  /// Google Play), opened through [onOpenUrl]. Hidden without [onOpenUrl].
+  /// Google Play), opened through [onOpenUrl].
   final bool showOtherApps;
 
   /// Shows "Support the project" (GitHub Sponsors) in About. It appears
-  /// only with [onOpenUrl] set and only in builds whose
+  /// only in builds whose
   /// [ZtAppConfig.channel] allows outside payments (direct APKs), because
   /// Google Play and the App Store forbid such links in store builds.
   final bool showSponsor;
@@ -220,7 +223,9 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
 
   VoidCallback get onSignedOut => widget.onSignedOut;
   VoidCallback? get onSignIn => widget.onSignIn;
-  void Function(Uri url)? get onOpenUrl => widget.onOpenUrl;
+  void Function(Uri url) get onOpenUrl =>
+      widget.onOpenUrl ??
+      (url) => ref.read(ztOpenExternalUrlProvider)(url).ignore();
 
   /// Back to the settings home, so that what the app does next (sign-in,
   /// sign-out, lock) starts from there, as it always has.
@@ -877,46 +882,44 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
           keywords: _words(l.kwUpdates),
           child: const ZtUpdatesTiles(),
         ),
-        if (onOpenUrl != null) ...[
+        ZtSettingsRow(
+          title: l.helpAndFeedback,
+          keywords: _words(l.kwHelp),
+          child: ListTile(
+            leading: const Icon(Icons.help_outline),
+            title: Text(l.helpAndFeedback),
+            onTap: () => onOpenUrl(widget.supportUrl ?? ztSupportUrl),
+          ),
+        ),
+        if (widget.showSponsor && config.channel.allowsExternalPayments)
           ZtSettingsRow(
-            title: l.helpAndFeedback,
-            keywords: _words(l.kwHelp),
+            title: l.sponsorProject,
+            subtitle: l.sponsorProjectSubtitle,
             child: ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: Text(l.helpAndFeedback),
-              onTap: () => onOpenUrl!(widget.supportUrl ?? ztSupportUrl),
+              leading: const Icon(Icons.favorite_outline),
+              title: Text(l.sponsorProject),
+              subtitle: Text(l.sponsorProjectSubtitle),
+              trailing: const Icon(Icons.open_in_new, size: 20),
+              onTap: () => onOpenUrl(ZtSuite.sponsorUrl),
             ),
           ),
-          if (widget.showSponsor && config.channel.allowsExternalPayments)
-            ZtSettingsRow(
-              title: l.sponsorProject,
-              subtitle: l.sponsorProjectSubtitle,
-              child: ListTile(
-                leading: const Icon(Icons.favorite_outline),
-                title: Text(l.sponsorProject),
-                subtitle: Text(l.sponsorProjectSubtitle),
-                trailing: const Icon(Icons.open_in_new, size: 20),
-                onTap: () => onOpenUrl!(ZtSuite.sponsorUrl),
-              ),
-            ),
-          ZtSettingsRow(
-            title: l.privacyPolicy,
-            child: ListTile(
-              leading: const Icon(Icons.policy_outlined),
-              title: Text(l.privacyPolicy),
-              onTap: () =>
-                  onOpenUrl!(widget.privacyPolicyUrl ?? ztPrivacyPolicyUrl),
-            ),
+        ZtSettingsRow(
+          title: l.privacyPolicy,
+          child: ListTile(
+            leading: const Icon(Icons.policy_outlined),
+            title: Text(l.privacyPolicy),
+            onTap: () =>
+                onOpenUrl(widget.privacyPolicyUrl ?? ztPrivacyPolicyUrl),
           ),
-          ZtSettingsRow(
-            title: l.termsOfUse,
-            child: ListTile(
-              leading: const Icon(Icons.gavel_outlined),
-              title: Text(l.termsOfUse),
-              onTap: () => onOpenUrl!(widget.termsUrl ?? ztTermsUrl),
-            ),
+        ),
+        ZtSettingsRow(
+          title: l.termsOfUse,
+          child: ListTile(
+            leading: const Icon(Icons.gavel_outlined),
+            title: Text(l.termsOfUse),
+            onTap: () => onOpenUrl(widget.termsUrl ?? ztTermsUrl),
           ),
-        ],
+        ),
         ZtSettingsRow(
           title: l.openSourceLicences,
           child: ListTile(
@@ -938,7 +941,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
   }
 
   ZtSettingsGroup? _otherAppsGroup(BuildContext context) {
-    if (!widget.showOtherApps || onOpenUrl == null) return null;
+    if (!widget.showOtherApps) return null;
     final l = ZtL10n.of(context);
     final config = ref.watch(ztAppConfigProvider);
     final apps = [
@@ -962,7 +965,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
                   ? l.taglineSameAccount(_tagline(context, app))
                   : _tagline(context, app)),
               trailing: const Icon(Icons.open_in_new, size: 20),
-              onTap: () => onOpenUrl!(app.storeUrl(config.channel)),
+              onTap: () => onOpenUrl(app.storeUrl(config.channel)),
             ),
           ),
       ],
