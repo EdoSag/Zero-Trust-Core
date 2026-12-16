@@ -13,7 +13,10 @@
 // (2026-12-01) went the other way round:
 // made with
 // Python, after the same script reproduced the values of the apps before
-// them, and checked by core 0.13 here. If one
+// them, and checked by core 0.13 here. The files values (2026-12-16) were
+// made by core 1.3.0, which reproduced the wallet values in the same run,
+// and checked independently with Python (cryptography: the item opens with
+// the app key and its signature verifies). If one
 // fails, a dependency bump or a
 // code change has changed how keys are made or data is sealed, and existing
 // accounts or synced data would no longer open. Never update the expected
@@ -54,6 +57,7 @@ const _suite = [
   'privacy',
   'messages',
   'wallet',
+  'files',
 ];
 
 /// App key and signing public key for DEK = 00 01 .. 1f.
@@ -141,6 +145,10 @@ const _appKeys = {
   'wallet': (
     '720100f8ad6d5134cc837777c1c4640020afc9f109de274a67a716ef17bf015f',
     '8a01c0b7ae3017e51da01b4fd307f8b76b3a4d391d9db8cffa7b64ff864ef9e4',
+  ),
+  'files': (
+    'cdc516dc2000c9f7bd54be6fa98f1e3f7370b29640339c309178c6e5608725bf',
+    '232c8c997286ae852c5066d723e840f1e6f1e52e12f575ba2d36f0c7da5ff5d6',
   ),
 };
 
@@ -230,6 +238,10 @@ const _syncedItems = {
   'wallet': (
     '5PE1oYMJSS8UK74Fq5flICBXsOoFixzlxTXPjs4o23UiSM4q0GdEV7yIpLJlb3/9QM5KdRwekBBqUGhhTR2MFsRk',
     'Mq9JaoBErNqhnr+SDAQX88w3OPGPNxZYhPdse253dO2Zm/z1HFiDBWnrM5zWug54++2YnlEXoaHRP8N7AJ/uDg==',
+  ),
+  'files': (
+    'TY9LOPpfBKid/7QjpX237m8G83ViUoroX9cvIPIw0D9+XqCqhbRg2xLZKfC6iyj0Or7Gt1JU5NjSKOyOyV670lJJ',
+    'Olubg6MUBUTtgxkHP1jBbMJbk5VyAyWW+qK0snHO7z6jKr1KQx6GuUcyUfH91BFY5XAFa0lZ3hgVHRd/prthAA==',
   ),
 };
 

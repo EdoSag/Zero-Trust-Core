@@ -280,6 +280,16 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const files = ZtSuiteApp(
+    appId: 'files',
+    name: 'Files',
+    tagline: "Your phone's files and an encrypted vault",
+    icon: Icons.folder_outlined,
+    accent: Color(0xFF2563EB), // deep blue
+    androidPackage: 'dev.sagron.zerotrustfiles',
+    available: false, // not out yet
+  );
+
   static const doctor = ZtSuiteApp(
     appId: 'doctor',
     name: 'Doctor',
@@ -325,6 +335,7 @@ abstract final class ZtSuite {
     wallet,
     assist,
     privacy,
+    files,
     doctor,
     weather,
   ];

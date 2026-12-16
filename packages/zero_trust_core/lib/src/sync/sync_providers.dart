@@ -10,6 +10,7 @@ import '../vault/vault_controller.dart';
 import 'device_id.dart';
 import 'item_sync_engine.dart';
 import 'legacy_importer.dart';
+import 'zt_collection.dart';
 import 'local_item_store.dart';
 import 'supabase_sync_backend.dart';
 import 'sync_backend.dart';
@@ -259,3 +260,16 @@ class SyncController extends Notifier<SyncStatus> {
 
 final ztSyncControllerProvider =
     NotifierProvider<SyncController, SyncStatus>(SyncController.new);
+
+/// [collection]'s live values in the unlocked vault's store, for a
+/// `StreamProvider`, again after every change:
+///
+/// ```dart
+/// final goalsProvider = StreamProvider<List<Goal>>(
+///     (ref) => ztWatchCollection(ref, goalsCollection));
+/// ```
+///
+/// On a store that doesn't report changes (a test's), one read.
+Stream<List<T>> ztWatchCollection<T>(Ref ref, ZtCollection<T> collection) =>
+    Stream.fromFuture(ref.watch(ztLocalStoreProvider.future))
+        .asyncExpand(collection.watchAny);
