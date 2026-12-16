@@ -185,6 +185,32 @@ The app's own strings go in its own `lib/l10n/app_en.arb` and `app_he.arb`
 `TextDirection.ltr` fields. Loading a language also sets
 `Intl.defaultLocale`, so `DateFormat` and `NumberFormat` follow it.
 
+### Starting the app
+
+`ztRunApp` is the whole of an app's `main()`. It runs `beforeStart` (load
+`.env`, open a channel that must come first), loads the language picked in
+Settings so the first frame is already in it, connects to the account
+server, starts `ZtEmailLinks` with the app's own `linkHandlers` before the
+first screen, runs `prepare` (set-up that may return more overrides), and
+calls `runApp` with the app's config and overrides.
+
+```dart
+Future<void> main() => ztRunApp(
+      config: filesAppConfig,
+      beforeStart: () => dotenv.load(fileName: '.env'),
+      server: () => ZtServer.fromEnv(dotenv.env),
+      app: const ZeroTrustFilesApp(),
+    );
+```
+
+An app with no account (ZT Weather, Doctor) passes no `server`; the account
+backend is then `ZtNoAccountBackend` and no link listener starts. An app that
+works signed out (ZT Clock, Gallery) sets `needsServer: false`, so a missing
+`.env` or an unreachable server still opens the app. `onStartupError` shows a
+screen in place of the app when the start fails (ZT Tasks).
+`ZtServer.fromEnv` reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` and names
+the one that is missing; `headers` adds headers to every request.
+
 ### Without an account (local vault)
 
 An app can let people use it with no account at all. The data then lives
