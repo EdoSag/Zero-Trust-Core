@@ -188,11 +188,17 @@ void main() {
       expect(next.toUtc(), DateTime.utc(2026, 10, 25, 8)); // winter time
     });
 
-    test('a time the clocks skip still comes that day', () {
+    test('a time the clocks skip moves to the next day that has it', () {
+      // 02:30 doesn't exist in Berlin on 29 March 2026. Set for 03:30 that
+      // day, the phone would repeat at 03:30 every day after.
       final now = tz.TZDateTime(berlin, 2026, 3, 29, 1);
       final next = nextOccurrence(const ZtRepeat.daily(2, 30), now);
-      expect(next.isAfter(now), isTrue);
-      expect(next.day, 29);
+      expect(next, tz.TZDateTime(berlin, 2026, 3, 30, 2, 30));
+      final weekly = nextOccurrence(
+        const ZtRepeat.weekly(DateTime.sunday, 2, 30),
+        tz.TZDateTime(berlin, 2026, 3, 28, 12),
+      );
+      expect(weekly, tz.TZDateTime(berlin, 2026, 4, 5, 2, 30));
     });
   });
 }

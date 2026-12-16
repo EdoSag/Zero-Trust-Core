@@ -165,7 +165,8 @@ class ZtReminders {
   /// Makes the phone's pending reminders exactly [reminders]: cancels the
   /// ones no longer wanted, sets the new and changed ones, and leaves the
   /// rest alone. A reminder counts as changed when its title, body,
-  /// payload, time or channel differs. One-time reminders already past are
+  /// payload, time, repeat, channel, buttons or silence differs, or when
+  /// exact alarms were allowed or taken away since it was set. One-time reminders already past are
   /// not set.
   ///
   /// Pending reminders for which [keep] is true are left as they are, and
@@ -189,15 +190,21 @@ class ZtReminders {
     // Signed out since this list was made: nothing of it may be set.
     if (generation != _generation) return;
     final now = clock.now();
-    final wanted = <int, ZtScheduledReminder>{};
+    final live = <int, ZtReminder>{};
     for (final r in reminders) {
       final at = r.at;
       if (at != null && !at.isAfter(now)) {
-        wanted.remove(r.id);
+        live.remove(r.id);
         continue;
       }
-      wanted[r.id] = _resolve(r, now);
+      live[r.id] = r;
     }
+    final exactAllowed =
+        live.values.any((r) => r.exact) && await _platform.canScheduleExact();
+    final wanted = {
+      for (final r in live.values)
+        r.id: _resolve(r, now, exact: r.exact && exactAllowed),
+    };
     for (final p in await _platform.pending()) {
       if (generation != _generation) return;
       if (keep != null &&
@@ -221,14 +228,11 @@ class ZtReminders {
         wanted.remove(p.id); // Already set as it should be.
       }
     }
-    if (wanted.isEmpty) return;
-    final exact =
-        wanted.values.any((r) => r.exact) && await _platform.canScheduleExact();
     for (final r in wanted.values) {
       if (generation != _generation) return;
       // Passed while this sync ran: the plugin refuses a past time.
       if (r.match == null && !r.when!.isAfter(clock.now())) continue;
-      await _platform.schedule(_withExact(r, exact && r.exact));
+      await _platform.schedule(r);
     }
   }
 
@@ -271,7 +275,11 @@ class ZtReminders {
     );
   }
 
-  ZtScheduledReminder _resolve(ZtReminder r, DateTime now) {
+  ZtScheduledReminder _resolve(
+    ZtReminder r,
+    DateTime now, {
+    required bool exact,
+  }) {
     final at = r.at;
     final tz.TZDateTime when;
     final DateTimeComponents? match;
@@ -289,36 +297,33 @@ class ZtReminders {
           : DateTimeComponents.dayOfWeekAndTime;
       mark = '$repeat@${zone.name}'.replaceAll(' ', '=');
     }
+    final how = [
+      'ch=${r.channel.id}',
+      if (exact) 'x=1',
+      if (r.silent) 'q=1',
+      if (r.actions.isNotEmpty) 'a=${_actionsKey(r.actions)}',
+    ];
     return ZtScheduledReminder(
       id: r.id,
       title: r.title,
       body: r.body,
-      payload: ztMarkPayload(r.payload, '$mark;ch=${r.channel.id}'),
+      payload: ztMarkPayload(r.payload, [mark, ...how].join(';')),
       channel: r.channel,
       actions: r.actions,
       silent: r.silent,
       when: when,
       match: match,
-      exact: r.exact,
+      exact: exact,
     );
   }
-
-  static ZtScheduledReminder _withExact(ZtScheduledReminder r, bool exact) =>
-      exact == r.exact
-          ? r
-          : ZtScheduledReminder(
-              id: r.id,
-              title: r.title,
-              body: r.body,
-              payload: r.payload,
-              channel: r.channel,
-              actions: r.actions,
-              silent: r.silent,
-              when: r.when,
-              match: r.match,
-              exact: exact,
-            );
 }
+
+/// The buttons, as one short number: a new label (another language) or
+/// button sets the reminder again.
+int _actionsKey(List<ZtReminderAction> actions) => ztReminderId([
+      for (final a in actions)
+        [a.id, a.label, a.opensApp, a.cancelsNotification].join('\u0000'),
+    ].join('\u0001'));
 
 /// The first time after [now] that [repeat] comes, in [now]'s zone.
 @visibleForTesting
@@ -332,8 +337,16 @@ tz.TZDateTime nextOccurrence(ZtRepeat repeat, tz.TZDateTime now) {
     repeat.hour,
     repeat.minute,
   );
-  while (!at.isAfter(now) ||
-      (repeat.weekday != null && at.weekday != repeat.weekday)) {
+  // A day whose clocks skip the time (spring forward) is passed over: the
+  // phone repeats the first occurrence's wall-clock time, so it must be
+  // the time asked for. A year of days at most.
+  for (var i = 0; i < 400; i++) {
+    if (at.isAfter(now) &&
+        (repeat.weekday == null || at.weekday == repeat.weekday) &&
+        at.hour == repeat.hour &&
+        at.minute == repeat.minute) {
+      break;
+    }
     at = tz.TZDateTime(
       zone,
       at.year,

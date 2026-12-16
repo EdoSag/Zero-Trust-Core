@@ -118,6 +118,59 @@ void main() {
     expect(phone.scheduled[1]!.channel.id, 'quiet');
   });
 
+  test('new buttons, quiet hours or exact alarms are set again', () async {
+    ZtReminder reminder({
+      bool silent = false,
+      List<ZtReminderAction> actions = const [],
+    }) =>
+        ZtReminder.at(
+          id: 1,
+          at: now.add(const Duration(hours: 2)),
+          title: 'Noa: Amoxicillin',
+          payload: 'dose-1',
+          channel: doses,
+          silent: silent,
+          actions: actions,
+          exact: true,
+        );
+    const given = ZtReminderAction('given', 'Mark as given', opensApp: true);
+    await at(() => reminders.sync([reminder()]));
+    phone.log.clear();
+    // Quiet hours started (Meds).
+    await at(() => reminders.sync([reminder(silent: true)]));
+    expect(phone.log, ['schedule 1']);
+    expect(phone.scheduled[1]!.silent, isTrue);
+    // A button added, then its label in another language.
+    await at(() => reminders.sync([
+          reminder(silent: true, actions: [given])
+        ]));
+    await at(
+      () => reminders.sync([
+        reminder(
+          silent: true,
+          actions: [const ZtReminderAction('given', 'ניתן', opensApp: true)],
+        ),
+      ]),
+    );
+    expect(phone.log, ['schedule 1', 'schedule 1', 'schedule 1']);
+    expect(phone.scheduled[1]!.actions.single.label, 'ניתן');
+    // Exact alarms taken away, then allowed again.
+    phone.exactAllowed = false;
+    final hebrew = reminder(
+      silent: true,
+      actions: [const ZtReminderAction('given', 'ניתן', opensApp: true)],
+    );
+    await at(() => reminders.sync([hebrew]));
+    expect(phone.scheduled[1]!.exact, isFalse);
+    phone.exactAllowed = true;
+    await at(() => reminders.sync([hebrew]));
+    expect(phone.scheduled[1]!.exact, isTrue);
+    expect(phone.log, hasLength(5));
+    // And nothing when nothing changed.
+    await at(() => reminders.sync([hebrew]));
+    expect(phone.log, hasLength(5));
+  });
+
   test('a reminder the app set before moving is replaced, not doubled',
       () async {
     // What the app's own wrapper left on the phone: same id, its payload
