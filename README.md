@@ -64,9 +64,25 @@ dependencies:
 ProviderScope(
   overrides: [ztAppConfigProvider.overrideWithValue(
     const ZtAppConfig(appId: 'notes', displayName: 'Zero-Trust Notes'))],
-  child: MaterialApp(theme: ZtTheme.light(), darkTheme: ZtTheme.dark(), home: ...),
+  child: ZtAppFrame(
+    title: 'ZT Notes',
+    localizationsDelegates: const [AppL10n.delegate],
+    home: const AppGate(),
+  ),
 );
 ```
+
+### The app frame
+
+`ZtAppFrame` is the `MaterialApp` every app draws itself in: the suite's
+theme (`ZtThemeBuilder`: accent, dynamic colour, dark mode), the language
+from Settings (`ztLanguageProvider`, English and Hebrew), the app's own
+strings in front of the suite's, the sign-in hand-off
+(`ZtSignInHandoffScope` around `home`), and auto-lock's touch listener on
+every route. `builder` wraps every route inside that listener, for an app
+that keeps something in step above its screens; `navigatorKey` is for an
+app that pushes a screen from outside the tree. An app with no account
+sets `signInHandoff: false` and `autoLock: false`.
 
 ### Shared screens
 
@@ -168,6 +184,32 @@ The app's own strings go in its own `lib/l10n/app_en.arb` and `app_he.arb`
 `left`/`right`, and keep emails, URLs, phone numbers and codes in
 `TextDirection.ltr` fields. Loading a language also sets
 `Intl.defaultLocale`, so `DateFormat` and `NumberFormat` follow it.
+
+### Starting the app
+
+`ztRunApp` is the whole of an app's `main()`. It runs `beforeStart` (load
+`.env`, open a channel that must come first), loads the language picked in
+Settings so the first frame is already in it, connects to the account
+server, starts `ZtEmailLinks` with the app's own `linkHandlers` before the
+first screen, runs `prepare` (set-up that may return more overrides), and
+calls `runApp` with the app's config and overrides.
+
+```dart
+Future<void> main() => ztRunApp(
+      config: filesAppConfig,
+      beforeStart: () => dotenv.load(fileName: '.env'),
+      server: () => ZtServer.fromEnv(dotenv.env),
+      app: const ZeroTrustFilesApp(),
+    );
+```
+
+An app with no account (ZT Weather, Doctor) passes no `server`; the account
+backend is then `ZtNoAccountBackend` and no link listener starts. An app that
+works signed out (ZT Clock, Gallery) sets `needsServer: false`, so a missing
+`.env` or an unreachable server still opens the app. `onStartupError` shows a
+screen in place of the app when the start fails (ZT Tasks).
+`ZtServer.fromEnv` reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` and names
+the one that is missing; `headers` adds headers to every request.
 
 ### Without an account (local vault)
 
