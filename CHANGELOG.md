@@ -23,6 +23,20 @@ Upgrade notes list what an app must change.
   provider override or subclass. Keep the App Links intent filter.
   `zero_trust_core` now depends on `app_links` (">=6.4.0 <8.0.0", as the
   apps do).
+- **Reading another app's items is one package** (`packages/zt_suite_items`,
+  new). `ZtSiblingKeys` derives the sibling apps' keys at unlock and zeroes
+  them on lock (a derive that finishes after a lock is dropped).
+  `ReadOnlySyncBackend` lets an engine pull but never upload.
+  `ZtSiblingMirror` and `openSiblingMirror` keep the app's own encrypted copy
+  of a sibling's items, pull on start and on resume, follow live changes,
+  report `lastRefreshOk`, and move aside a copy the key can't read. These
+  replace the read-only backend and mirror setup that ZT Calendar, Clock,
+  Contacts, Assist, Messages, Phone, Quests and Tasks each carry.
+  **Upgrade notes:** optional. An app that moves keeps its copy's file name
+  (`ZtSiblingMirror.nameFor`, or `name:` for one that doesn't follow
+  `<reader>_<app>`), so nothing is pulled again; it adds `zt_suite_items` at
+  the same commit as `zero_trust_core` and deletes its own
+  `ReadOnlySyncBackend`, key notifier and mirror provider.
 - **Test fakes and small helpers every app copied.** New, with nothing to
   change in an app:
   - `package:zero_trust_core/testing.dart`: `FakeAccountBackend`,
@@ -42,6 +56,11 @@ Upgrade notes list what an app must change.
   a fresh sign-in before deleting the account, like the server), its
   `_watch` helper, and `showSnack` and `confirm` in `ui/common.dart`.
 
+- ZT Files joins the suite list (`ZtSuite.files`, app id `files`,
+  `dev.sagron.zerotrustfiles`, deep blue accent), not offered in "Other
+  Zero-Trust apps" until it is released. It can take part in signing in
+  once per phone (the Android package query is added). Its vault is part
+  of a full backup. The release checks know its keys.
 - **Each app names itself on the account's sign-ins, and tells ZT Privacy
   how it is protected.** With nothing to change in the app:
   - Its account server requests carry `ZT <App>/<version> (<system>)` as
@@ -98,6 +117,12 @@ Upgrade notes list what an app must change.
   out where the phone cannot offer them. A result that sits on the
   settings home itself (an `inline` group) is scrolled into view and
   flashed, as a result on a group page already was.
+- ZT Weather joins the suite list (`ZtSuite.weather`, app id `weather`,
+  sky blue, `dev.sagron.zerotrustweather`), not offered in "Other
+  Zero-Trust apps" until it is released. Like ZT Doctor it has no account
+  (`hasAccount: false`): its places stay on the phone, so a full backup and
+  the sign-in handoff leave it out. It has no keys, so the release checks do
+  not list it.
 
 ## 1.3.0
 

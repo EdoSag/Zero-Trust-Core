@@ -766,6 +766,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String get taglineDoctor => 'A check-up for a device that misbehaves';
 
   @override
+  String get taglineWeather => 'The forecast, without sharing your location';
+
+  @override
   String get taglineMessages => 'Texts and private chat';
 
   @override
@@ -773,6 +776,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
 
   @override
   String get taglineMail => 'Private email for all your accounts';
+
+  @override
+  String get taglineFiles => 'Your phone\'s files and an encrypted vault';
 
   @override
   String planName(String name) {
