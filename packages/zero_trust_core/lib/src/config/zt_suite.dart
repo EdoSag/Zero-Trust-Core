@@ -280,6 +280,16 @@ abstract final class ZtSuite {
     available: false, // not out yet
   );
 
+  static const files = ZtSuiteApp(
+    appId: 'files',
+    name: 'Files',
+    tagline: "Your phone's files and an encrypted vault",
+    icon: Icons.folder_outlined,
+    accent: Color(0xFF2563EB), // deep blue
+    androidPackage: 'dev.sagron.zerotrustfiles',
+    available: false, // not out yet
+  );
+
   static const doctor = ZtSuiteApp(
     appId: 'doctor',
     name: 'Doctor',
@@ -287,6 +297,17 @@ abstract final class ZtSuite {
     icon: Icons.troubleshoot,
     accent: Color(0xFF84CC16), // lime
     androidPackage: 'dev.sagron.zerotrustdoctor',
+    hasAccount: false,
+  );
+
+  static const weather = ZtSuiteApp(
+    appId: 'weather',
+    name: 'Weather',
+    tagline: 'The forecast, without sharing your location',
+    icon: Icons.wb_sunny_outlined,
+    accent: Color(0xFF38BDF8), // sky
+    androidPackage: 'dev.sagron.zerotrustweather',
+    available: false, // not out yet
     hasAccount: false,
   );
 
@@ -314,7 +335,9 @@ abstract final class ZtSuite {
     wallet,
     assist,
     privacy,
+    files,
     doctor,
+    weather,
   ];
 
   static ZtSuiteApp? byId(String appId) {

@@ -7,6 +7,7 @@ Apps built on it: [Notes](https://github.com/EdoSag/Zero-Trust-Notes), [Tasks](h
 [Privacy](https://github.com/EdoSag/Zero-Trust-Privacy),
 [Messages](https://github.com/EdoSag/Zero-Trust-Messages),
 [Wallet](https://github.com/EdoSag/Zero-Trust-Wallet),
+[Files](https://github.com/EdoSag/Zero-Trust-Files),
 and the early [Mail](https://github.com/EdoSag/Zero-Trust-Mail). On the phone
 each is called "ZT <App>"; in stores and on release pages, "Zero-Trust <App>".
 
@@ -405,6 +406,20 @@ notes.watch(store);                     // Stream<List<Note>>
 await notes.save(sync, store, note);    // synced to every device
 await notes.newerItems(store);          // "Update the app to see N items"
 ```
+
+For a provider, `ztWatchCollection(ref, notes)` watches the unlocked vault's
+store (one read on a test's in-memory store, which reports no changes);
+`notes.watchAny(store)` does the same for a store in hand.
+
+An item that is one per name (a day's totals, a call in the history) needs
+the same id on every device without showing the name to the server:
+`ZtItemIds.keyed(idKey, 'day:2026-11-09')`, with the key from
+`ZtItemIds.deriveKey(appKey, 'zt/<app>/item-id/v1')`. A plain hash of the
+name would let the server test guesses.
+
+For simple questions and notices, `ztConfirm(context, title:, body:,
+action:, destructive:)` and `ztShowSnack(context, text)` look the same in
+every app.
 
 ### Sharing between Zero-Trust users (shared spaces)
 
@@ -887,6 +902,12 @@ Android widgets in every app use the shared look in
 `android-widget-kit/apply.sh <app repo> <accent>`.
 
 ## Tests
+
+An app's own tests use the core's fakes from
+`package:zero_trust_core/testing.dart`: `FakeAccountBackend` (the account
+server in memory; `FakeAccountBackendWithEvents` also reports sign-ins and
+sign-outs), `FakeSyncBackend` (`vault_items` in memory, with the server's
+guards) and `fastKdf`. Import it only from `test/`.
 
 ```bash
 (cd packages/zt_crypto && dart pub get && dart test)

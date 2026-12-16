@@ -775,6 +775,9 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String get taglineDoctor => 'בדיקה למכשיר שלא מתנהג כמו שצריך';
 
   @override
+  String get taglineWeather => 'התחזית, בלי לשתף את המיקום שלך';
+
+  @override
   String get taglineMessages => 'הודעות טקסט וצ\'אט פרטי';
 
   @override
@@ -782,6 +785,9 @@ class ZtLocalizationsHe extends ZtLocalizations {
 
   @override
   String get taglineMail => 'דואר פרטי לכל החשבונות שלך';
+
+  @override
+  String get taglineFiles => 'הקבצים שבטלפון וכספת מוצפנת';
 
   @override
   String planName(String name) {
