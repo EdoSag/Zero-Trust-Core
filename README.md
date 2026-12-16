@@ -176,8 +176,8 @@ is made on the device and kept in its key store:
 
 ```dart
 home: ZtAccountGate(
-  emailRedirectTo: EmailLinks.confirmed,
-  passwordResetRedirectTo: EmailLinks.passwordReset,
+  emailRedirectTo: ZtEmailLinks.confirmed,
+  passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('notes'),
   home: (_) => const NotesHome(),
 ),
 ```
@@ -273,6 +273,33 @@ on phones with a screen lock, and is dropped if the screen lock is removed.
 "Lock now", sign-out, account deletion and picking any other choice remove
 the kept key. The default and every other choice behave as before; apps need
 no code change beyond moving their core pin.
+
+### Links in account emails
+
+`ZtEmailLinks` is the one listener for the links in account emails. Call it
+once at startup, after `Supabase.initialize`:
+
+```dart
+unawaited(ZtEmailLinks.listen(
+  // Optional: the app's own links (invites, otpauth), in order, until one
+  // returns true.
+  handlers: [ChatInviteLinks.take],
+));
+```
+
+- A password-reset link (`https://zerotrust.bz/auth/<appId>/#token_hash=…&type=recovery`)
+  signs in for recovery, and `ZtAccountGate` then shows the reset-password
+  screen. A link that starts the app can finish this before any screen
+  listens; `ztPasswordRecoveryProvider` still sees it
+  (`ZtEmailLinks.recoveryPending`), so apps need no recovery provider of
+  their own.
+- Only `https` links to `zerotrust.bz/auth/` count; a badly encoded link is
+  ignored. The same link arriving twice (start and stream) is used once,
+  and a link that failed to sign in (no connection) works when opened again.
+- `ZtEmailLinks.passwordResetFor(appId)` and `ZtEmailLinks.confirmed` are
+  the addresses to pass to `ZtAccountGate`. The app keeps its App Links
+  intent filter for `https://zerotrust.bz/auth/<appId>/`.
+- On the web it does nothing; the Site URL is used.
 
 ### Account safety
 
