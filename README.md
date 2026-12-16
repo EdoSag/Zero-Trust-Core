@@ -30,6 +30,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
 | `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), one calendar-file (.ics) reader (`IcsFile`) and the public holiday feeds, shared by ZT Calendar, Clock, Phone and Mail (see its README) |
+| `packages/zt_quick_add` | Pure Dart: one reader for a typed line (`parseQuickAdd`: "Lunch with Dana tomorrow at 1" into a title, day, time, length, repeat, place, priority and tags, English and Hebrew) for ZT Calendar and Tasks, and ZT Assist's day, time and length readers (see its README) |
 | `packages/zt_reminders` | Flutter: local reminders (the phone's time zone, the app's notification channels, permission, and a sync that makes the phone's pending reminders match the app's list, one sync at a time) |
 | `packages/zt_scheduler` | Pure Dart: the planner behind ZT Calendar's Planner. Fits tasks and habits into free time around events, on the device, and says which blocks to add, move and remove (see its README) |
 | `packages/zt_release_checks` | Release checks every app runs in CI: key, sync and sign-in vectors, app setup, database rules (see its README) |
@@ -1034,6 +1035,7 @@ guards) and `fastKdf`. Import it only from `test/`.
 (cd packages/zt_crypto && dart pub get && dart test)
 (cd packages/zt_scheduler && dart pub get && dart test)
 (cd packages/zt_recurrence && dart pub get && dart test)
+(cd packages/zt_quick_add && dart pub get && dart test)
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
 (cd packages/zt_suite_items && flutter pub get && flutter test)
