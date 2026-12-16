@@ -17,6 +17,17 @@ Upgrade notes list what an app must change.
   `ZtOpeningHome(opening: ..., errorText: ..., home: ...)`. Keep the app's
   own `tryAgain` string if other screens use it.
 
+- **Invite links are kept by the core** (`ZtJoinLinks`). On Android the
+  core's plugin keeps the `https://zerotrust.bz/join/...` links the app was
+  opened with until the unlocked app takes them, as the `zt_<app>/links`
+  channel in ZT Family, Fitness, Meds and Tasks did, with a stricter check
+  (only `https`, only `/join` and below) and a cap of 8 waiting links. The
+  intent is no longer cleared to mark a link as taken, so `app_links` (and
+  `ZtEmailLinks`) still see it.
+  **Upgrade notes:** optional; an app builds unchanged. To move: replace
+  `IncomingLinks.instance` with `ZtJoinLinks.instance`, delete
+  `lib/platform/links.dart` and the links channel and `handleLink` from
+  `MainActivity`. Keep the App Links intent filter.
 - **One listener for the links in account emails** (`ZtEmailLinks`). It
   replaces the `email_links.dart` / `incoming_links.dart` each app carries.
   It takes the strictest of the app copies (ZT Keyboard's): only `https`
@@ -48,6 +59,38 @@ Upgrade notes list what an app must change.
   `<reader>_<app>`), so nothing is pulled again; it adds `zt_suite_items` at
   the same commit as `zero_trust_core` and deletes its own
   `ReadOnlySyncBackend`, key notifier and mirror provider.
+- **Typed readers for the items apps read from each other** (in
+  `zt_suite_items`): `SuiteTask`/`SuiteTaskList`, `SuiteNote`,
+  `SuiteContact`, `SuiteEvent` with `SuiteEvents.between` and ZT Calendar's
+  `RecurrenceRule`, and `CameraMedia`/`CameraAlbum` with their collections.
+  They settle where the app copies disagreed: an archived task is not live
+  (ZT Quests counted it), a repeating event made in another time zone keeps
+  that zone's wall clock (ZT Phone expanded it on the phone's clock), a
+  changed occurrence replaces the series' own even when the series doesn't
+  list it, and an untitled task or note takes the reader's own word for
+  "Untitled" (ZT Calendar showed English). New tasks keep ZT Tasks' format
+  mark (`_v: 1`); new notes have none, as in ZT Notes.
+  **Upgrade notes:** optional. `zt_suite_items` now depends on `timezone`
+  (^0.11.2, as ZT Calendar, Phone and Clock do). An app that moves deletes
+  its own copy of the reader and of `recurrence.dart`.
+- **Test fakes and small helpers every app copied.** New, with nothing to
+  change in an app:
+  - `package:zero_trust_core/testing.dart`: `FakeAccountBackend`,
+    `FakeAccountBackendWithEvents` (sign-in and sign-out on
+    `sessionEvents`, plus an `onUserChanged` hook), `FakeSyncBackend` and
+    `fastKdf`, the fakes the core's own tests use. `FakeSyncBackend`'s
+    server clock is the real time unless a test sets `serverNow`.
+  - `ZtCollection.watchAny(store)` and `ztWatchCollection(ref, collection)`:
+    watch on a store that reports changes, one read on one that doesn't.
+  - `ZtItemIds`: keyed item ids (HMAC-SHA256 of a name, 16 bytes in hex),
+    ZT Fitness's scheme, so an id made from a name shows nothing to the
+    server.
+  - `ztConfirm` and `ztShowSnack`.
+  **Upgrade notes:** optional. An app may delete its own copies:
+  `test/support/fake_account_backend.dart` and `fake_sync_backend.dart`
+  where they match (the core's account fake also counts sign-ins and needs
+  a fresh sign-in before deleting the account, like the server), its
+  `_watch` helper, and `showSnack` and `confirm` in `ui/common.dart`.
 
 - ZT Files joins the suite list (`ZtSuite.files`, app id `files`,
   `dev.sagron.zerotrustfiles`, deep blue accent), not offered in "Other
