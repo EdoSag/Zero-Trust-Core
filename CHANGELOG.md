@@ -48,6 +48,20 @@ Upgrade notes list what an app must change.
   `<reader>_<app>`), so nothing is pulled again; it adds `zt_suite_items` at
   the same commit as `zero_trust_core` and deletes its own
   `ReadOnlySyncBackend`, key notifier and mirror provider.
+- **Typed readers for the items apps read from each other** (in
+  `zt_suite_items`): `SuiteTask`/`SuiteTaskList`, `SuiteNote`,
+  `SuiteContact`, `SuiteEvent` with `SuiteEvents.between` and ZT Calendar's
+  `RecurrenceRule`, and `CameraMedia`/`CameraAlbum` with their collections.
+  They settle where the app copies disagreed: an archived task is not live
+  (ZT Quests counted it), a repeating event made in another time zone keeps
+  that zone's wall clock (ZT Phone expanded it on the phone's clock), a
+  changed occurrence replaces the series' own even when the series doesn't
+  list it, and an untitled task or note takes the reader's own word for
+  "Untitled" (ZT Calendar showed English). New tasks keep ZT Tasks' format
+  mark (`_v: 1`); new notes have none, as in ZT Notes.
+  **Upgrade notes:** optional. `zt_suite_items` now depends on `timezone`
+  (^0.11.2, as ZT Calendar, Phone and Clock do). An app that moves deletes
+  its own copy of the reader and of `recurrence.dart`.
 - **Test fakes and small helpers every app copied.** New, with nothing to
   change in an app:
   - `package:zero_trust_core/testing.dart`: `FakeAccountBackend`,
