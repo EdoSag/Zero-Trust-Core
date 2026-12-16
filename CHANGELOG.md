@@ -4,7 +4,17 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
-## Unreleased
+## 1.4.0
+
+Most of what every app wrote for itself now lives in the core: one startup
+call and app frame, settings grouped with search, links from account emails
+and invites, reading other apps' items, repeating-event rules, a calendar-file
+reader, quick add, reminders, and exact alarms and background jobs on Android.
+Nothing changes for an app until it moves to a new piece; the upgrade notes
+below are each optional. Two things touch every app that updates its pin: its
+settings screen tests must open the settings group before looking for a shared
+row, and its merged manifest gains one exported `<provider>`
+(`bz.zerotrust.core.ZtStatusProvider`).
 
 - **Exact alarms and background jobs on Android** (`ZtAlarms`, `ZtJobs`,
   `ZtBackground`). `ZtAlarms` sets, cancels and lists alarms by the app's
