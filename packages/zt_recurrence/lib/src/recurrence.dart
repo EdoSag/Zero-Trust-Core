@@ -251,8 +251,11 @@ class RecurrenceRule {
     for (var period = firstPeriod; period < firstPeriod + 100000; period++) {
       final candidates = _candidates(dtStart, period);
       if (candidates.isEmpty) {
-        // A rule that can never match (BYMONTHDAY=31 with BYMONTH=2).
-        if (++emptyPeriods > 1000) return;
+        // A rule that can never match (BYMONTHDAY=31 with BYMONTH=2) ends
+        // after a run of empty periods longer than any real gap. The
+        // longest real one is a leap day: eight years from 2096 to 2104,
+        // which is 2,922 empty days for a DAILY rule.
+        if (++emptyPeriods > _maxEmptyPeriods) return;
         continue;
       }
       emptyPeriods = 0;
@@ -265,6 +268,10 @@ class RecurrenceRule {
       }
     }
   }
+
+  /// Empty periods in a row after which [_iterate] takes the rule to match
+  /// nothing more: over nine years of days, and 1,000 of anything longer.
+  int get _maxEmptyPeriods => frequency == Frequency.daily ? 3300 : 1000;
 
   /// A period to start [_iterate] at when only occurrences from [from] on
   /// are wanted: every period before it lies wholly before [from]. 0 (the

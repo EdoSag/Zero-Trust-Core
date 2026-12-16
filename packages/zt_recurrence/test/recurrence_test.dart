@@ -129,6 +129,23 @@ void main() {
         [DateTime(2026, 2, 1)]);
   });
 
+  test('a daily rule on the leap day reaches the next one, also past 2100', () {
+    final r =
+        RecurrenceRule.tryParse('FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29;COUNT=3')!;
+    expect(r.occurrences(DateTime(2024, 2, 29, 9)).toList(), [
+      DateTime(2024, 2, 29, 9),
+      DateTime(2028, 2, 29, 9),
+      DateTime(2032, 2, 29, 9),
+    ]);
+    final late = RecurrenceRule.tryParse('FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29')!;
+    expect(late.occurrences(DateTime(2096, 2, 29)).take(2).toList(),
+        [DateTime(2096, 2, 29), DateTime(2104, 2, 29)]);
+    expect(
+        late.between(
+            DateTime(2024, 2, 29), DateTime(2027, 1, 1), DateTime(2029, 1, 1)),
+        [DateTime(2028, 2, 29)]);
+  });
+
   // Every view, widget and reminder pass expands every repeating event for
   // its own few weeks, on the UI thread. That has to cost those weeks, not
   // the years since the series began (ZT Calendar froze on open and Android
