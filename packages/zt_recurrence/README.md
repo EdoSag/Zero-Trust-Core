@@ -73,8 +73,8 @@ strictest:
 | Line ends and folding | CRLF, LF or CR; a byte order mark is dropped; a space or tab continues a line and only that one character goes |
 | Parameters | split on `;` outside quotes (`CN="Cohen; Noa"`), quotes around a value taken off (Mail) |
 | Escapes | one pass, so `\\n` is a backslash and an `n`, not a line break; unknown escapes kept |
-| Time zones | the time-zone database first, with Outlook's Windows names and Thunderbird's `/mozilla.org/` prefix (Calendar); then the file's own VTIMEZONE (Mail); a zone neither knows keeps its name and wall-clock time, with no instant |
-| All-day | `VALUE=DATE` or an 8-digit value; an end on or before the start makes it one day; DURATION in whole days |
+| Time zones | the time-zone database first, with Outlook's Windows names and Thunderbird's `/mozilla.org/` prefix (Calendar); then the file's own VTIMEZONE (Mail), each rule only from its DTSTART to its UNTIL; a zone neither knows keeps its name and wall-clock time, with no instant |
+| All-day | `VALUE=DATE` or an 8-digit value; an end on or before the start makes it one day; DURATION in whole days; for a timed event, DURATION's days are calendar days in the start's zone and its hours exact (RFC 5545) |
 | Times that don't exist | `20260230` or `T250000` read as no time instead of rolling over |
 | RRULE, EXDATE | the rule read by `RecurrenceRule` (unsupported ones show once); every EXDATE line and comma-separated value, each with its own TZID |
 | Alarms | a VALARM's lines are the alarm's, never the event's (Clock read an alarm's DESCRIPTION as the event's); `RELATED=END` counts back from the end |

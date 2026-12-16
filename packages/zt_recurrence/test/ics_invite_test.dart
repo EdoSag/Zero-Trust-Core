@@ -46,7 +46,7 @@ ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=$partstat;CN=dana@
  example.com:mailto:dana@example.com
 SEQUENCE:2
 SUMMARY:Planning\\, part 2
-LOCATION:Room 4\; second floor
+LOCATION:Room 4\\; second floor
 DESCRIPTION:Bring the numbers.\\nThanks!
 BEGIN:VALARM
 ACTION:DISPLAY

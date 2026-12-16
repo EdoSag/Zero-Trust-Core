@@ -133,6 +133,66 @@ void main() {
       expect(icsDuration('15M'), isNull);
       expect(icsDuration(''), isNull);
     });
+
+    test('a DURATION day is a calendar day across a clock change', () {
+      // Berlin moves its clocks forward on 29 March 2026.
+      IcsEvent at(String duration) => IcsFile.parse(
+            'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\n'
+            'DTSTART;TZID=Europe/Berlin:20260328T120000\r\n'
+            'DURATION:$duration\r\n'
+            'END:VEVENT\r\nEND:VCALENDAR\r\n',
+          ).events.single;
+      // Noon to noon: 23 hours.
+      expect(at('P1D').localEnd, DateTime.utc(2026, 3, 29, 10).toLocal());
+      // Twenty-four exact hours: 13:00 on the new clock.
+      expect(at('PT24H').localEnd, DateTime.utc(2026, 3, 29, 11).toLocal());
+      // The days first, then the hours.
+      expect(at('P1DT1H').localEnd, DateTime.utc(2026, 3, 29, 11).toLocal());
+      expect(at('P1W').localEnd, DateTime.utc(2026, 4, 4, 10).toLocal());
+    });
+
+    test('a file\'s own zone switches only while its rules run', () {
+      // Summer time until 2025, then standard time all year; from 2027 a
+      // new fixed offset.
+      const zone = 'BEGIN:VTIMEZONE\r\n'
+          'TZID:Custom\r\n'
+          'BEGIN:STANDARD\r\n'
+          'DTSTART:19701025T030000\r\n'
+          'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20251026T010000Z\r\n'
+          'TZOFFSETFROM:+0200\r\n'
+          'TZOFFSETTO:+0100\r\n'
+          'END:STANDARD\r\n'
+          'BEGIN:DAYLIGHT\r\n'
+          'DTSTART:19700329T020000\r\n'
+          'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU;UNTIL=20250330T010000Z\r\n'
+          'TZOFFSETFROM:+0100\r\n'
+          'TZOFFSETTO:+0200\r\n'
+          'END:DAYLIGHT\r\n'
+          'BEGIN:STANDARD\r\n'
+          'DTSTART:20270101T000000\r\n'
+          'TZOFFSETFROM:+0100\r\n'
+          'TZOFFSETTO:+0300\r\n'
+          'END:STANDARD\r\n'
+          'END:VTIMEZONE\r\n';
+      final zones = IcsFile.parse('BEGIN:VCALENDAR\r\n$zone'
+              'END:VCALENDAR\r\n')
+          .zones;
+      DateTime? at(String wall) =>
+          IcsTime.parse(wall, params: {'TZID': 'Custom'})!.instant(zones);
+      // While the rules ran.
+      expect(at('20250710T120000'), DateTime.utc(2025, 7, 10, 10));
+      expect(at('20251210T120000'), DateTime.utc(2025, 12, 10, 11));
+      // The last switch of each rule still counts.
+      expect(at('20251026T120000'), DateTime.utc(2025, 10, 26, 11));
+      // After they ended: no summer time.
+      expect(at('20260710T120000'), DateTime.utc(2026, 7, 10, 11));
+      // A one-off switch.
+      expect(at('20270710T120000'), DateTime.utc(2027, 7, 10, 9));
+      // Before the first switch: the offset it switched from.
+      expect(at('19690710T120000'), DateTime.utc(1969, 7, 10, 11));
+      expect(zones['Custom']!.changes, hasLength(1));
+      expect(zones['Custom']!.rules, hasLength(2));
+    });
   });
 
   group('malformed files', () {

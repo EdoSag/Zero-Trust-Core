@@ -203,31 +203,71 @@ class IcsZone {
   final String id;
 
   /// Yearly switches: to [offset] on the [week]th [weekday] (from the end
-  /// when negative) of [month], at [hour] wall-clock time.
-  final rules =
-      <({Duration offset, int month, int week, int weekday, int hour})>[];
+  /// when negative) of [month], at [hour] wall-clock time, from the
+  /// observance's DTSTART ([start]) up to its RRULE `UNTIL` ([until], the
+  /// last switch included). [from] is TZOFFSETFROM, the offset before.
+  final rules = <({
+    Duration offset,
+    Duration? from,
+    int month,
+    int week,
+    int weekday,
+    int hour,
+    DateTime? start,
+    DateTime? until,
+  })>[];
 
-  /// The offset when there are no yearly rules.
+  /// One-off switches: observances with a DTSTART and no yearly rule, to
+  /// [offset] at wall-clock time [at].
+  final changes = <({Duration offset, Duration? from, DateTime at})>[];
+
+  /// The offset of an observance with no yearly rule and no readable
+  /// DTSTART, and the offset before the first switch when there is one.
   Duration? fixed;
 
   /// The offset from UTC at wall-clock time [wall] (UTC fields) in this
-  /// zone.
+  /// zone: the one the last switch at or before [wall] set. A rule that
+  /// ended (`UNTIL`) or had not begun yet (DTSTART) switches nothing.
   Duration? offsetAt(DateTime wall) {
-    if (rules.isEmpty) return fixed;
-    // The rule that switched last before [wall], this year or the year
-    // before.
+    if (rules.isEmpty && changes.isEmpty) return fixed;
     DateTime? best;
     Duration? offset;
-    for (final r in rules) {
-      for (final year in [wall.year - 1, wall.year]) {
-        final at = _nthWeekday(year, r.month, r.week, r.weekday, r.hour);
-        if (!at.isAfter(wall) && (best == null || at.isAfter(best))) {
-          best = at;
-          offset = r.offset;
-        }
+    void consider(DateTime at, Duration to) {
+      if (!at.isAfter(wall) && (best == null || at.isAfter(best!))) {
+        best = at;
+        offset = to;
       }
     }
-    return offset ?? fixed;
+
+    DateTime day(DateTime t) => DateTime.utc(t.year, t.month, t.day);
+    for (final r in rules) {
+      final until = r.until;
+      final start = r.start;
+      // The last year this rule can have switched in by [wall].
+      final last =
+          until != null && until.year < wall.year ? until.year : wall.year;
+      for (final year in [last - 1, last]) {
+        final at = _nthWeekday(year, r.month, r.week, r.weekday, r.hour);
+        // UNTIL is often in UTC while [at] is wall-clock, so compare whole
+        // days: the switch on UNTIL's day is the rule's last.
+        if (until != null && day(at).isAfter(day(until))) continue;
+        if (start != null && day(at).isBefore(day(start))) continue;
+        consider(at, r.offset);
+      }
+    }
+    for (final c in changes) {
+      consider(c.at, c.offset);
+    }
+    if (offset != null) return offset;
+    // Before the first switch: the offset it switched from.
+    final firsts = [
+      for (final r in rules)
+        if (r.start != null) (at: r.start!, from: r.from ?? r.offset),
+      for (final c in changes) (at: c.at, from: c.from ?? c.offset),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    return fixed ??
+        (firsts.isNotEmpty ? firsts.first.from : null) ??
+        (rules.isNotEmpty ? rules.first.offset : null);
   }
 
   static DateTime _nthWeekday(
@@ -254,6 +294,7 @@ class IcsZone {
     var inZone = false;
     var inPart = false;
     Duration? to;
+    Duration? from;
     String? rrule;
     String? start;
     for (final l in lines) {
@@ -272,6 +313,7 @@ class IcsZone {
           (value == 'STANDARD' || value == 'DAYLIGHT')) {
         inPart = true;
         to = null;
+        from = null;
         rrule = null;
         start = null;
       } else if (l.name == 'END' &&
@@ -292,15 +334,21 @@ class IcsZone {
         final s = start ?? '';
         final hour =
             int.tryParse(s.length >= 11 ? s.substring(9, 11) : '') ?? 2;
+        final startAt = IcsTime.parse(s)?.wall;
         if (month != null && month >= 1 && month <= 12 && weekday != null) {
           final week = int.tryParse(byDay?.group(1) ?? '1') ?? 1;
           z.rules.add((
             offset: offset,
+            from: from,
             month: month,
             week: week == 0 ? 1 : week,
             weekday: weekday,
             hour: hour,
+            start: startAt,
+            until: IcsTime.parse(parts['UNTIL'] ?? '')?.wall,
           ));
+        } else if (rrule == null && startAt != null) {
+          z.changes.add((offset: offset, from: from, at: startAt));
         } else {
           z.fixed ??= offset;
         }
@@ -309,6 +357,8 @@ class IcsZone {
         if (id.isNotEmpty) zone = zones[id] = IcsZone(id);
       } else if (inPart && l.name == 'TZOFFSETTO') {
         to = _offset(l.value);
+      } else if (inPart && l.name == 'TZOFFSETFROM') {
+        from = _offset(l.value);
       } else if (inPart && l.name == 'RRULE') {
         rrule = l.value;
       } else if (inPart && l.name == 'DTSTART') {

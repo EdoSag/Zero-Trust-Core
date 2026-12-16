@@ -223,7 +223,8 @@ class IcsEvent {
 
   /// The end as ZT Calendar keeps it: DTEND (or DUE) when it is after the
   /// start; else the start plus DURATION (for an all-day event, whole days,
-  /// rounded up); else the next day for an all-day event and the start
+  /// rounded up; for a timed one, its days as calendar days in the start's
+  /// zone, then its hours exactly); else the next day for an all-day event and the start
   /// itself for a timed one. An all-day event always lasts at least a day.
   DateTime? get localEnd {
     final s = localStart;
@@ -234,9 +235,23 @@ class IcsEvent {
     if (e != null && e.isAfter(s)) {
       out = e;
     } else if (duration case final d? when !d.isNegative) {
-      out = isDay
-          ? DateTime(s.year, s.month, s.day + (d.inSeconds / 86400).ceil())
-          : s.add(d);
+      if (isDay) {
+        out = DateTime(s.year, s.month, s.day + (d.inSeconds / 86400).ceil());
+      } else {
+        // Days and weeks are calendar days in the start's zone, so a day
+        // across a clock change still ends at the same wall-clock time;
+        // hours, minutes and seconds are exact.
+        final parts = _durationParts(line('DURATION')!.value)!;
+        final t = start!;
+        final w = t.wall;
+        final dayEnd = IcsTime(
+          DateTime.utc(
+              w.year, w.month, w.day + parts.days, w.hour, w.minute, w.second),
+          isUtc: t.isUtc,
+          tzid: t.tzid,
+        ).toLocal(zones);
+        out = dayEnd.add(parts.time);
+      }
     } else {
       out = isDay ? DateTime(s.year, s.month, s.day + 1) : s;
     }
@@ -358,6 +373,16 @@ class IcsAlarm {
 
 /// A DURATION value (`PT1H`, `-P1DT30M`, `P2W`), or null when it isn't one.
 Duration? icsDuration(String value) {
+  final parts = _durationParts(value);
+  if (parts == null) return null;
+  final d = Duration(days: parts.days) + parts.time;
+  return parts.negative ? -d : d;
+}
+
+/// [icsDuration]'s weeks and days (nominal: a calendar day, 23 or 25 hours
+/// across a clock change) apart from its hours, minutes and seconds
+/// (exact), as RFC 5545 counts them.
+({bool negative, int days, Duration time})? _durationParts(String value) {
   final m = RegExp(
     r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$',
   ).firstMatch(value.trim().toUpperCase());
@@ -366,13 +391,11 @@ Duration? icsDuration(String value) {
     return null;
   }
   int n(int i) => int.tryParse(m.group(i) ?? '') ?? 0;
-  final d = Duration(
+  return (
+    negative: m.group(1) == '-',
     days: n(2) * 7 + n(3),
-    hours: n(4),
-    minutes: n(5),
-    seconds: n(6),
+    time: Duration(hours: n(4), minutes: n(5), seconds: n(6)),
   );
-  return m.group(1) == '-' ? -d : d;
 }
 
 /// The first video-call link in [text] (Google Meet, Zoom, Teams, Jitsi,
