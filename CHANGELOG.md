@@ -6,6 +6,19 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Repeating-event rules in their own pure-Dart package**
+  (`packages/zt_recurrence`). `RecurrenceRule`, `Frequency` and
+  `WeekdayNum` move out of zt_suite_items, which now depends on the new
+  package and re-exports it, so every import keeps working. It is ZT
+  Calendar's copy with ZT Phone's way of starting near the range asked for:
+  two periods short instead of one, whole weeks counted from the start so
+  the week's first day can't push it too far, and the step cap counted from
+  where it starts, so a daily series from centuries back still reaches
+  today. The dates are the same as before; a fixed set of rules from the
+  Calendar, Clock and Phone tests checks them.
+  **Upgrade notes:** optional; an app builds unchanged. To move: ZT
+  Calendar, Clock and Phone can delete their own `recurrence.dart` and
+  import `package:zt_recurrence/zt_recurrence.dart` (or zt_suite_items).
 - **One reminders package** (`zt_reminders`, new). Calendar, Contacts,
   Fitness, Meds, Notes, Quests, Tasks, Time and Wallet each wrap
   flutter_local_notifications themselves, on three majors. `ZtReminders`
