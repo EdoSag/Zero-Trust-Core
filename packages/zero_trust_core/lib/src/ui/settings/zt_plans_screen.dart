@@ -6,6 +6,7 @@ import '../../billing/zt_billing_store.dart';
 import '../../billing/zt_plan.dart';
 import '../../l10n/zt_l10n.dart';
 import '../layout/zt_adaptive.dart';
+import '../../update/zt_update.dart' show ztOpenExternalUrlProvider;
 
 /// Shows the account's plan and lets people buy or manage Plus through the
 /// build's store ([ztBillingStoreProvider]). Open it from
@@ -16,8 +17,11 @@ import '../layout/zt_adaptive.dart';
 class ZtPlansScreen extends ConsumerStatefulWidget {
   const ZtPlansScreen({super.key, this.termsUrl, this.onOpenUrl});
 
-  /// Shown under the fine print when [onOpenUrl] is set.
+  /// Shown under the fine print.
   final Uri? termsUrl;
+
+  /// Opens [termsUrl]. Defaults to the browser
+  /// ([ztOpenExternalUrlProvider]).
   final void Function(Uri url)? onOpenUrl;
 
   @override
@@ -28,6 +32,12 @@ class _ZtPlansScreenState extends ConsumerState<ZtPlansScreen> {
   Future<List<ZtStoreOffer>>? _offers;
   ZtBillingStore? _offersFrom;
   bool _busy = false;
+
+  void _openUrl(Uri url) {
+    final open = widget.onOpenUrl;
+    if (open != null) return open(url);
+    ref.read(ztOpenExternalUrlProvider)(url).ignore();
+  }
 
   Future<List<ZtStoreOffer>> _offersOf(ZtBillingStore? store) {
     if (_offers == null || !identical(store, _offersFrom)) {
@@ -219,11 +229,11 @@ class _ZtPlansScreenState extends ConsumerState<ZtPlansScreen> {
           Text(l10n.plansFinePrint,
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          if (widget.termsUrl != null && widget.onOpenUrl != null)
+          if (widget.termsUrl != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
-                onPressed: () => widget.onOpenUrl!(widget.termsUrl!),
+                onPressed: () => _openUrl(widget.termsUrl!),
                 child: Text(l10n.termsOfUse),
               ),
             ),
