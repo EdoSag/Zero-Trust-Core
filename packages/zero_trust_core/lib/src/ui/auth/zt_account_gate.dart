@@ -30,6 +30,17 @@ import 'zt_unlock_screen.dart';
 ///
 /// [home] is built only while the vault is unlocked. Put the app's own
 /// work that needs open data there.
+///
+/// Two more shapes, for apps where the account is not the way in:
+///
+/// - **Optional account** ([signedOutHome]). Signed out, the app opens
+///   anyway (ZT Gallery shows the phone's photos). Sign-in is one tap away:
+///   `ref.read(ztWantsSignInProvider.notifier).ask()` shows it, with a
+///   close button that goes back.
+/// - **Account on its own page** ([onClose], [popOnLock] false). The gate
+///   is pushed from the app (ZT Camera's and Keyboard's account page): the
+///   sign-in and unlock screens get a close button, and a lock doesn't pop
+///   the page that holds the gate.
 class ZtAccountGate extends ConsumerStatefulWidget {
   const ZtAccountGate({
     super.key,
@@ -42,6 +53,9 @@ class ZtAccountGate extends ConsumerStatefulWidget {
     this.onLeavingScreen,
     this.signedOutBuilder,
     this.beforeOpen,
+    this.signedOutHome,
+    this.onClose,
+    this.popOnLock = true,
   });
 
   final WidgetBuilder home;
@@ -78,6 +92,22 @@ class ZtAccountGate extends ConsumerStatefulWidget {
   /// on this device only opens nothing in the account.
   final Future<void> Function(UnlockResult result)? beforeOpen;
 
+  /// What the app shows while nobody is signed in and nothing is kept on
+  /// this device, for an app that works without an account (ZT Gallery,
+  /// Clock). Null: the sign-in screen, as before. With it, the sign-in
+  /// screen shows once `ztWantsSignInProvider` asks for it, and its close
+  /// button comes back here.
+  final WidgetBuilder? signedOutHome;
+
+  /// Puts a close button on the sign-in and unlock screens, for a gate on
+  /// a page of its own; it should pop that page.
+  final VoidCallback? onClose;
+
+  /// Pops every page above the first one when the vault locks, so no
+  /// editor stays open over locked data. False for a gate on a pushed
+  /// page, which would pop itself; the app then closes its own pages.
+  final bool popOnLock;
+
   @override
   ConsumerState<ZtAccountGate> createState() => _ZtAccountGateState();
 }
@@ -87,6 +117,10 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
   /// Stays on the sign-in screen until it hands back a result, even though
   /// the session is reported a moment earlier.
   late bool _signingIn = ref.read(accountServiceProvider).currentUserId == null;
+
+  /// While the sign-in screen waits on the account, it can't be closed:
+  /// the account would sign in with nothing left to open the vault.
+  final _signInBusy = ValueNotifier<bool>(false);
   UnlockResult? _awaitingRecoveryKey;
 
   /// "Not now" on the offer to move this device's data into the account;
@@ -115,6 +149,7 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _signInBusy.dispose();
     super.dispose();
   }
 
@@ -177,6 +212,9 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
       onKeepLocal: localExists
           ? () => ref.read(ztWantsSignInProvider.notifier).done()
           : null,
+      onBusyChanged: (busy) {
+        if (mounted) _signInBusy.value = busy;
+      },
     );
     final builder = widget.signedOutBuilder;
     return builder == null || localExists ? signIn : builder(context, signIn);
@@ -185,7 +223,7 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
   @override
   Widget build(BuildContext context) {
     ref.listen(vaultControllerProvider, (_, next) {
-      if (next is VaultLocked) {
+      if (next is VaultLocked && widget.popOnLock) {
         // Don't leave an editor or settings page open over a locked vault.
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -241,12 +279,15 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
 
     final userId = ref.watch(ztSignedInUserIdProvider);
     if (userId != null && !_signingIn) {
-      return ZtUnlockScreen(
-        email: ref.read(accountServiceProvider).currentEmail,
-        onUnlocked: _onUnlocked,
-        onSignOut: () => ref.read(accountServiceProvider).signOut(),
-        onForgotPassword:
-            widget.passwordResetRedirectTo == null ? null : _forgotPassword,
+      return _closable(
+        ZtUnlockScreen(
+          email: ref.read(accountServiceProvider).currentEmail,
+          onUnlocked: _onUnlocked,
+          onSignOut: () => ref.read(accountServiceProvider).signOut(),
+          onForgotPassword:
+              widget.passwordResetRedirectTo == null ? null : _forgotPassword,
+        ),
+        widget.onClose,
       );
     }
 
@@ -256,12 +297,48 @@ class _ZtAccountGateState extends ConsumerState<ZtAccountGate>
       return const Scaffold(body: SizedBox.shrink());
     }
     final hasLocal = localExists.value == true;
-    if (hasLocal && !ref.watch(ztWantsSignInProvider)) {
+    final wantsSignIn = ref.watch(ztWantsSignInProvider);
+    if (hasLocal && !wantsSignIn) {
       return ZtLocalUnlockScreen(
         onUnlocked: _onUnlocked,
         onSignIn: () => ref.read(ztWantsSignInProvider.notifier).ask(),
       );
     }
-    return _signIn(localExists: hasLocal);
+    final signedOutHome = widget.signedOutHome;
+    if (signedOutHome != null && !hasLocal) {
+      if (!wantsSignIn) return signedOutHome(context);
+      return _closable(
+        _signIn(localExists: false),
+        widget.onClose ?? () => ref.read(ztWantsSignInProvider.notifier).done(),
+      );
+    }
+    return _closable(_signIn(localExists: hasLocal), widget.onClose);
+  }
+
+  /// [screen] with a close button in its top corner, when there is
+  /// somewhere to go back to.
+  Widget _closable(Widget screen, VoidCallback? onClose) {
+    if (onClose == null) return screen;
+    return Stack(
+      children: [
+        screen,
+        SafeArea(
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _signInBusy,
+                builder: (context, busy, _) => IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: busy ? null : onClose,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
