@@ -1,5 +1,5 @@
 /// Days, times and lengths read from a sentence in Hebrew or English. From
-/// ZT Assist, unchanged: one fact at a time from something said, with
+/// ZT Assist, unchanged but for [tidy]'s fix: one fact at a time from something said, with
 /// where it was, so the rest can become a title (see `parseQuickAdd` for
 /// a whole typed line).
 ///
@@ -48,7 +48,8 @@ bool overlaps(Found<Object?> a, Found<Object?> b) =>
 /// Single spaces, no space before punctuation, no loose ends.
 String tidy(String text) => text
     .replaceAll(RegExp(r'\s+'), ' ')
-    .replaceAll(RegExp(r'\s+([,.!?:;])'), r'$1')
+    // replaceAll would insert a literal `$1` (ZT Assist's copy did).
+    .replaceAllMapped(RegExp(r'\s+([,.!?:;])'), (m) => m[1]!)
     .replaceAll(RegExp(r'^[\s,.:;\-–]+|[\s,:;\-–]+$'), '')
     .trim();
 

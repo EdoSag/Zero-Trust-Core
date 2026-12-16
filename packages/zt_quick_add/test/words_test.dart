@@ -105,7 +105,9 @@ void main() {
     });
 
     test('tidy, isoDay, clock and mostlyHebrew', () {
+      // ZT Assist's copy left a literal `$1` here.
       expect(tidy('  call ,  Dana -'), 'call, Dana');
+      expect(tidy('Water the plants .'), 'Water the plants.');
       expect(isoDay(DateTime(2026, 1, 5)), '2026-01-05');
       expect(clock(7, 5), '07:05');
       expect(mostlyHebrew('להתקשר לדנה at 5'), isTrue);

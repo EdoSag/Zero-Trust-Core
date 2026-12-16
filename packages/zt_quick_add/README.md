@@ -61,7 +61,9 @@ the safer reading is kept (each is pinned in `test/shared_test.dart`):
 
 ## What is said: `findDay`, `findTime`, `findLength`
 
-ZT Assist's readers (`lib/actions/words.dart`), unchanged: each finds one
+ZT Assist's readers (`lib/actions/words.dart`), unchanged except that
+`tidy` no longer writes a literal `$1` where it drops a space before a
+comma or a full stop ("call , Dana" is "call, Dana"). Each finds one
 fact in a sentence and where it was (`Found`), so `without` can leave the
 rest as a title. They read speech the way ZT Assist always has, which
 differs from a typed line on purpose: "at 7" is 07:00 (an alarm), "next
