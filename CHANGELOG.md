@@ -22,6 +22,19 @@ Upgrade notes list what an app must change.
   `beforeStart` and the rest in `prepare`, and delete the app's own
   `NoAccountBackend`. Use `publishableKey` (`fromEnv` does); ZT Contacts and
   Tasks still pass the old `anonKey` name.
+- **One app frame** (`ZtAppFrame`). It replaces the `ZtThemeBuilder` →
+  `MaterialApp` block in each app's `main.dart`: theme, language, the app's
+  strings in front of the suite's, the sign-in hand-off around `home`, and
+  auto-lock's touch listener on every route. `builder`, `navigatorKey` and
+  `debugShowCheckedModeBanner` cover what ZT Notes, Fitness, Messages,
+  Phone and Camera add; `signInHandoff: false` and `autoLock: false` are for
+  an app with no account (ZT Weather, Doctor). The touch listener now also
+  counts a touch on a part of the screen that nothing draws on, as ZT Tasks'
+  does.
+  **Upgrade notes:** optional; an app builds unchanged. To move: return
+  `ZtAppFrame(title: ..., localizationsDelegates: [AppL10n.delegate],
+  home: ...)` from the app widget and delete its `ZtThemeBuilder`,
+  `MaterialApp` and `Listener`.
 - **Invite links are kept by the core** (`ZtJoinLinks`). On Android the
   core's plugin keeps the `https://zerotrust.bz/join/...` links the app was
   opened with until the unlocked app takes them, as the `zt_<app>/links`

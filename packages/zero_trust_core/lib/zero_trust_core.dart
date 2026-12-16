@@ -67,6 +67,7 @@ export 'src/sync/sync_scheduler.dart';
 export 'src/sync/zt_collection.dart';
 export 'src/sync/zt_item_ids.dart';
 export 'src/sync/zt_local_store.dart';
+export 'src/ui/app/zt_app_frame.dart';
 export 'src/ui/auth/zt_account_gate.dart';
 export 'src/ui/auth/zt_auth_messages.dart';
 export 'src/ui/auth/zt_confirm_identity.dart' show ztConfirmLocalIdentity;
