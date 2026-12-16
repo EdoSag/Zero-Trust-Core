@@ -7,6 +7,7 @@ Apps built on it: [Notes](https://github.com/EdoSag/Zero-Trust-Notes), [Tasks](h
 [Privacy](https://github.com/EdoSag/Zero-Trust-Privacy),
 [Messages](https://github.com/EdoSag/Zero-Trust-Messages),
 [Wallet](https://github.com/EdoSag/Zero-Trust-Wallet),
+[Files](https://github.com/EdoSag/Zero-Trust-Files),
 and the early [Mail](https://github.com/EdoSag/Zero-Trust-Mail). On the phone
 each is called "ZT <App>"; in stores and on release pages, "Zero-Trust <App>".
 

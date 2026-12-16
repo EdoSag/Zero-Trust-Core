@@ -778,6 +778,9 @@ class ZtLocalizationsEn extends ZtLocalizations {
   String get taglineMail => 'Private email for all your accounts';
 
   @override
+  String get taglineFiles => 'Your phone\'s files and an encrypted vault';
+
+  @override
   String planName(String name) {
     return 'Plan: $name';
   }
