@@ -6,6 +6,21 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Reading another app's items is one package** (`packages/zt_suite_items`,
+  new). `ZtSiblingKeys` derives the sibling apps' keys at unlock and zeroes
+  them on lock (a derive that finishes after a lock is dropped).
+  `ReadOnlySyncBackend` lets an engine pull but never upload.
+  `ZtSiblingMirror` and `openSiblingMirror` keep the app's own encrypted copy
+  of a sibling's items, pull on start and on resume, follow live changes,
+  report `lastRefreshOk`, and move aside a copy the key can't read. These
+  replace the read-only backend and mirror setup that ZT Calendar, Clock,
+  Contacts, Assist, Messages, Phone, Quests and Tasks each carry.
+  **Upgrade notes:** optional. An app that moves keeps its copy's file name
+  (`ZtSiblingMirror.nameFor`, or `name:` for one that doesn't follow
+  `<reader>_<app>`), so nothing is pulled again; it adds `zt_suite_items` at
+  the same commit as `zero_trust_core` and deletes its own
+  `ReadOnlySyncBackend`, key notifier and mirror provider.
+
 - **Each app names itself on the account's sign-ins, and tells ZT Privacy
   how it is protected.** With nothing to change in the app:
   - Its account server requests carry `ZT <App>/<version> (<system>)` as
