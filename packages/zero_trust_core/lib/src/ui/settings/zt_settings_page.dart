@@ -999,6 +999,7 @@ class _ZtSettingsPageState extends ConsumerState<ZtSettingsPage> {
       'assist' => l.taglineAssist,
       'privacy' => l.taglinePrivacy,
       'doctor' => l.taglineDoctor,
+      'files' => l.taglineFiles,
       _ => app.tagline,
     };
   }

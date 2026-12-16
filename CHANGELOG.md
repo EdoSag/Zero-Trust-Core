@@ -6,6 +6,11 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- ZT Files joins the suite list (`ZtSuite.files`, app id `files`,
+  `dev.sagron.zerotrustfiles`, deep blue accent), not offered in "Other
+  Zero-Trust apps" until it is released. It can take part in signing in
+  once per phone (the Android package query is added). Its vault is part
+  of a full backup. The release checks know its keys.
 - **Each app names itself on the account's sign-ins, and tells ZT Privacy
   how it is protected.** With nothing to change in the app:
   - Its account server requests carry `ZT <App>/<version> (<system>)` as

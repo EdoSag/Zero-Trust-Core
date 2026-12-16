@@ -210,6 +210,7 @@
   "taglineMessages": "הודעות טקסט וצ'אט פרטי",
   "taglineWallet": "הכרטיסים והמסמכים שלך, מוצפנים",
   "taglineMail": "דואר פרטי לכל החשבונות שלך",
+  "taglineFiles": "הקבצים שבטלפון וכספת מוצפנת",
   "planName": "תוכנית: {name}",
   "planFree": "חינם",
   "planRenews": "מתחדשת ב-{date}",

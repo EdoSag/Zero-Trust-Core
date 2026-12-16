@@ -19,7 +19,16 @@ void main() {
     expect(ZtSuite.authenticator.available, isFalse);
     // Only the apps with no GitHub release yet are held back.
     expect(ZtSuite.apps.where((a) => !a.available),
-        [ZtSuite.mail, ZtSuite.authenticator, ZtSuite.wallet]);
+        [ZtSuite.mail, ZtSuite.authenticator, ZtSuite.wallet, ZtSuite.files]);
+  });
+
+  test('ZT Files is listed but not offered yet', () {
+    expect(ZtSuite.byId('files'), same(ZtSuite.files));
+    expect(ZtSuite.byPackage('dev.sagron.zerotrustfiles'), same(ZtSuite.files));
+    expect(ZtSuite.files.available, isFalse);
+    expect(ZtSuite.files.hasAccount, isTrue);
+    // Its vault is part of a full backup.
+    expect(ZtBackup.apps, contains('files'));
   });
 
   test('ZT Wallet is listed but not offered yet', () {

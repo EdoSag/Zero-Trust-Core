@@ -394,6 +394,7 @@
   "taglineMessages": "Texts and private chat",
   "taglineWallet": "Your cards and documents, encrypted",
   "taglineMail": "Private email for all your accounts",
+  "taglineFiles": "Your phone's files and an encrypted vault",
   "planName": "Plan: {name}",
   "@planName": {
     "description": "Settings row: the account's plan, e.g. 'Plan: Free'",

@@ -784,6 +784,9 @@ class ZtLocalizationsHe extends ZtLocalizations {
   String get taglineMail => 'דואר פרטי לכל החשבונות שלך';
 
   @override
+  String get taglineFiles => 'הקבצים שבטלפון וכספת מוצפנת';
+
+  @override
   String planName(String name) {
     return 'תוכנית: $name';
   }
