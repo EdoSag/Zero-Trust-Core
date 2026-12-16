@@ -6,6 +6,25 @@ Upgrade notes list what an app must change.
 
 ## Unreleased
 
+- **Test fakes and small helpers every app copied.** New, with nothing to
+  change in an app:
+  - `package:zero_trust_core/testing.dart`: `FakeAccountBackend`,
+    `FakeAccountBackendWithEvents` (sign-in and sign-out on
+    `sessionEvents`, plus an `onUserChanged` hook), `FakeSyncBackend` and
+    `fastKdf`, the fakes the core's own tests use. `FakeSyncBackend`'s
+    server clock is the real time unless a test sets `serverNow`.
+  - `ZtCollection.watchAny(store)` and `ztWatchCollection(ref, collection)`:
+    watch on a store that reports changes, one read on one that doesn't.
+  - `ZtItemIds`: keyed item ids (HMAC-SHA256 of a name, 16 bytes in hex),
+    ZT Fitness's scheme, so an id made from a name shows nothing to the
+    server.
+  - `ztConfirm` and `ztShowSnack`.
+  **Upgrade notes:** optional. An app may delete its own copies:
+  `test/support/fake_account_backend.dart` and `fake_sync_backend.dart`
+  where they match (the core's account fake also counts sign-ins and needs
+  a fresh sign-in before deleting the account, like the server), its
+  `_watch` helper, and `showSnack` and `confirm` in `ui/common.dart`.
+
 - **Each app names itself on the account's sign-ins, and tells ZT Privacy
   how it is protected.** With nothing to change in the app:
   - Its account server requests carry `ZT <App>/<version> (<system>)` as
