@@ -55,6 +55,10 @@ public final class ZtSignInHandoffPlugin
     private ZtStatus status;
     /** Invite links the app was opened with: the fourth job. */
     private ZtJoinLinks joinLinks;
+    /** Exact alarms by the app's ids: the fifth job. */
+    private ZtAlarms alarms;
+    /** Background jobs that run Dart: the sixth job. */
+    private ZtJobs jobs;
     /** Messages Dart hasn't taken yet (it may not be running yet). */
     private final List<Map<String, Object>> waiting = new ArrayList<>();
 
@@ -66,6 +70,8 @@ public final class ZtSignInHandoffPlugin
         screenGuard = new ZtScreenGuard(context, binding.getBinaryMessenger());
         status = new ZtStatus(context, binding.getBinaryMessenger());
         joinLinks = new ZtJoinLinks(binding.getBinaryMessenger());
+        alarms = new ZtAlarms(context, binding.getBinaryMessenger());
+        jobs = new ZtJobs(context, binding.getBinaryMessenger());
     }
 
     @Override
@@ -78,6 +84,10 @@ public final class ZtSignInHandoffPlugin
         status = null;
         if (joinLinks != null) joinLinks.dispose();
         joinLinks = null;
+        if (alarms != null) alarms.dispose();
+        alarms = null;
+        if (jobs != null) jobs.dispose();
+        jobs = null;
     }
 
     @Override
@@ -86,6 +96,10 @@ public final class ZtSignInHandoffPlugin
         binding.addOnNewIntentListener(this);
         if (screenGuard != null) screenGuard.onActivity(binding.getActivity());
         if (joinLinks != null) joinLinks.take(binding.getActivity().getIntent());
+        if (alarms != null) {
+            alarms.takeOpened(binding.getActivity().getIntent());
+            alarms.restoreOnOpen();
+        }
         take(binding.getActivity().getIntent());
     }
 
@@ -110,6 +124,7 @@ public final class ZtSignInHandoffPlugin
     public boolean onNewIntent(Intent intent) {
         // Not consumed: app_links reads the same intent.
         if (joinLinks != null) joinLinks.take(intent);
+        if (alarms != null) alarms.takeOpened(intent);
         return take(intent);
     }
 

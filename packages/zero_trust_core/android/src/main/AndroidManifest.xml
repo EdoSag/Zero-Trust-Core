@@ -36,5 +36,47 @@
             android:name="bz.zerotrust.core.ZtStatusProvider"
             android:authorities="${applicationId}.ztstatus"
             android:exported="true" />
+
+        <!-- Exact alarms (ZtAlarms) and background jobs (ZtJobs). No
+             permission is added here: an app that sets alarms or jobs
+             declares the ones it needs in its own manifest (see README,
+             "Alarms and background jobs"). Nothing below runs in an app
+             that doesn't use them. -->
+        <!-- An alarm is due. Only the core's own PendingIntent reaches it. -->
+        <receiver
+            android:name="bz.zerotrust.core.ZtAlarmReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+        <!-- Sets the app's alarms again. Off until the app sets its first
+             alarm, so other apps are never woken by these broadcasts. -->
+        <receiver
+            android:name="bz.zerotrust.core.ZtAlarmRestartReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- Before the first unlock: only alarms set with beforeUnlock. Off
+             until such an alarm is set. -->
+        <receiver
+            android:name="bz.zerotrust.core.ZtAlarmLockedBootReceiver"
+            android:directBootAware="true"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <!-- Runs a job's Dart entrypoint when JobScheduler says so. -->
+        <service
+            android:name="bz.zerotrust.core.ZtJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
