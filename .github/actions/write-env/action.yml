@@ -1,0 +1,37 @@
+# Writes the app's .env before a build, unless the repository commits one.
+# The shared public Supabase values are the default; an ENV_FILE secret
+# overrides them.
+name: Zero-Trust .env
+description: Write the app's .env file when the repository does not commit one.
+
+inputs:
+  env-file:
+    description: Whole .env content, usually the ENV_FILE secret. Empty uses the shared public values.
+    required: false
+    default: ''
+  working-directory:
+    description: The app's folder.
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ENV_FILE: ${{ inputs.env-file }}
+      run: |
+        if [ -f .env ]; then
+          echo "Using the .env committed in the repository."
+        elif [ -n "$ENV_FILE" ]; then
+          printf '%s\n' "$ENV_FILE" > .env
+          echo "Wrote .env from the ENV_FILE secret."
+        else
+          # Public client values (the Supabase URL and publishable key ship
+          # inside every APK anyway). Set an ENV_FILE secret to override.
+          printf '%s\n' \
+            'SUPABASE_URL=https://ohgxpnchqmisvktqjmcx.supabase.co' \
+            'SUPABASE_ANON_KEY=sb_publishable_C1geAnwr0LZSxfQKRg21YA_G-OXHYky' > .env
+          echo "Wrote .env with the shared public Supabase values."
+        fi

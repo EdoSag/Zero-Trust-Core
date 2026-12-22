@@ -1,0 +1,322 @@
+# Builds a Zero-Trust app's signed Android APK and, on a release, publishes it
+# as a GitHub Release, so the app installs without Google Play. Apps call it
+# from .github/workflows/android-apk.yml:
+#
+#   name: Android APK
+#   on:
+#     push:
+#       branches: [main]
+#     pull_request:
+#     workflow_dispatch:
+#   permissions:
+#     contents: read
+#   concurrency:
+#     group: apk-${{ github.ref }}
+#     cancel-in-progress: true
+#   jobs:
+#     apk:
+#       uses: EdoSag/Zero-Trust-Core/.github/workflows/android-apk.yml@<core commit>  # vX.Y.Z
+#       permissions:
+#         contents: write          # only the publish job uses it
+#       with:
+#         core-ref: <core commit>  # same commit as on the line above
+#         app-slug: zero-trust-notes
+#         app-title: Zero-Trust Notes
+#         app-id: notes            # for the release checks
+#         publish: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+#       secrets:
+#         ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+#         ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+#         ENV_FILE: ${{ secrets.ENV_FILE }}
+#
+# Pin it to a Core commit, as the packages are: this workflow handles the
+# signing key, so a moving branch must not be able to change it.
+#
+# Every run: writes .env, restores the release keystore (a pull request gets
+# a throwaway key instead, never the real one), fetches Gradle with retries,
+# runs the shared release checks, `flutter analyze` and the app's tests,
+# builds the APK and keeps it as a downloadable artifact. With `publish`
+# it also builds the Google Play bundle and, in a job of its own that alone
+# may write, publishes both as a GitHub Release. A manual run
+# (workflow_dispatch) builds the bundle too, without publishing.
+#
+# One-time setup per app repo (Settings > Secrets and variables > Actions):
+# ANDROID_KEYSTORE_BASE64 (the release keystore, base64 encoded) and
+# ANDROID_KEYSTORE_PASSWORD (store and key use the same one). Every build
+# must be signed with the same keystore, or Android refuses to install an
+# update over the previous version.
+#
+# Apps with their own job layout can use the steps one by one:
+# .github/actions/write-env, signing-key, gradle-fetch and publish-release.
+name: Android APK
+
+on:
+  workflow_call:
+    inputs:
+      core-ref:
+        description: Zero-Trust-Core commit the shared steps are taken from (same as the workflow's own ref).
+        type: string
+        required: true
+      app-slug:
+        description: Start of the file names, e.g. zero-trust-notes.
+        type: string
+        required: true
+      app-title:
+        description: The app's name in the release title, e.g. Zero-Trust Notes.
+        type: string
+        required: true
+      app-id:
+        description: The app's id for zt_release_checks. Empty skips the release checks.
+        type: string
+        default: ''
+      database:
+        description: Run the release checks' database part (needs a throwaway Postgres, started here).
+        type: boolean
+        default: true
+      build-args:
+        description: Extra arguments for flutter build apk and appbundle. $BUILD holds the build number.
+        type: string
+        default: --dart-define=ZT_CHANNEL=direct
+      play-bundle:
+        description: Build the Google Play bundle on releases and manual runs.
+        type: boolean
+        default: true
+      tracker-check:
+        description: Read the built APK for tracker code (zt_release_checks:zt_tracker_check).
+        type: boolean
+        default: false
+      publish:
+        description: Publish a GitHub Release after the build.
+        type: boolean
+        default: false
+      allow-throwaway-key:
+        description: Let a run that is not a pull request sign with a throwaway key. Never with publish.
+        type: boolean
+        default: false
+      working-directory:
+        type: string
+        default: .
+      flutter-version:
+        type: string
+        default: 3.47.9
+      java-version:
+        type: string
+        default: '17'
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ENV_FILE:
+        required: false
+    outputs:
+      version:
+        value: ${{ jobs.apk.outputs.version }}
+      build:
+        value: ${{ jobs.apk.outputs.build }}
+      apk:
+        value: ${{ jobs.apk.outputs.apk }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The build runs the code of every dependency, so it can only read.
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+      build: ${{ steps.files.outputs.build }}
+      apk: ${{ steps.files.outputs.apk }}
+      aab: ${{ steps.files.outputs.aab }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    # A throwaway database for the release checks. An empty image starts none.
+    services:
+      postgres:
+        image: ${{ inputs.app-id != '' && inputs.database && 'postgres:16' || '' }}
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - name: A release is never signed with a throwaway key
+        if: inputs.publish && inputs.allow-throwaway-key
+        working-directory: .
+        run: |
+          echo "::error::publish and allow-throwaway-key cannot be on together."
+          exit 1
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Check out the shared build steps
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: EdoSag/Zero-Trust-Core
+          ref: ${{ inputs.core-ref }}
+          path: .zt-core
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: ${{ inputs.flutter-version }}
+          cache: true
+
+      - uses: ./.zt-core/.github/actions/write-env
+        with:
+          env-file: ${{ secrets.ENV_FILE }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - uses: ./.zt-core/.github/actions/signing-key
+        with:
+          keystore-base64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          keystore-password: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          allow-throwaway: ${{ inputs.allow-throwaway-key }}
+
+      - uses: ./.zt-core/.github/actions/gradle-fetch
+        with:
+          working-directory: ${{ inputs.working-directory }}
+
+      - run: flutter pub get
+
+      - name: Release checks
+        # Shared by every Zero-Trust app (packages/zt_release_checks): key,
+        # sync and sign-in vectors with this app's dependencies, app setup,
+        # and with `database` the database rules of the pinned core plus
+        # every table and function this app calls. A failure stops the build.
+        if: inputs.app-id != ''
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          APP_ID: ${{ inputs.app-id }}
+          DATABASE: ${{ inputs.database && '--database' || '' }}
+        run: dart run zt_release_checks --app "$APP_ID" $DATABASE
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          if [ -d test ]; then flutter test test/; fi
+
+      - name: Build the release APK
+        env:
+          SLUG: ${{ inputs.app-slug }}
+        run: |
+          set -e
+          VERSION=$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)
+          # versionCode must grow with every build so updates install over
+          # the previous APK; 1000 + run number stays above old pubspec codes.
+          BUILD=$((1000 + GITHUB_RUN_NUMBER))
+          flutter build apk --release --build-number="$BUILD" ${{ inputs.build-args }}
+          # app-release.apk, or app-<flavor>-release.apk for an app with flavors.
+          shopt -s nullglob
+          BUILT=(build/app/outputs/flutter-apk/*release.apk)
+          if [ ${#BUILT[@]} -ne 1 ]; then
+            echo "::error::Expected one release APK, found ${#BUILT[@]}: ${BUILT[*]}"
+            exit 1
+          fi
+          APK="$SLUG-$VERSION-build$BUILD.apk"
+          cp "${BUILT[0]}" "$APK"
+          {
+            echo "VERSION=$VERSION"
+            echo "BUILD=$BUILD"
+            echo "APK=$APK"
+          } >> "$GITHUB_ENV"
+
+      - name: No tracker code in the APK
+        if: inputs.tracker-check
+        run: dart run zt_release_checks:zt_tracker_check "$APK"
+
+      - name: Build the Google Play bundle
+        # Google Play takes an .aab, not an .apk. Only for releases and manual
+        # runs, so pull request checks stay fast. Same version code as the APK.
+        if: inputs.play-bundle && (inputs.publish || github.event_name == 'workflow_dispatch')
+        env:
+          SLUG: ${{ inputs.app-slug }}
+        run: |
+          set -e
+          flutter build appbundle --release --build-number="$BUILD" ${{ inputs.build-args }}
+          shopt -s nullglob
+          BUILT=(build/app/outputs/bundle/*elease/*.aab)
+          if [ ${#BUILT[@]} -ne 1 ]; then
+            echo "::error::Expected one release bundle, found ${#BUILT[@]}: ${BUILT[*]}"
+            exit 1
+          fi
+          AAB="$SLUG-$VERSION-build$BUILD.aab"
+          cp "${BUILT[0]}" "$AAB"
+          echo "AAB=$AAB" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: env.AAB != ''
+        with:
+          name: ${{ env.AAB }}
+          path: ${{ inputs.working-directory }}/${{ env.AAB }}
+          retention-days: 14
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ env.APK }}
+          path: ${{ inputs.working-directory }}/${{ env.APK }}
+          retention-days: 14
+
+      - name: Pass the file names to the release job
+        id: files
+        run: |
+          {
+            echo "version=$VERSION"
+            echo "build=$BUILD"
+            echo "apk=$APK"
+            echo "aab=$AAB"
+          } >> "$GITHUB_OUTPUT"
+
+  # Publishing is a job of its own so that only it may write to the
+  # repository. The build job above runs the code of every dependency.
+  release:
+    name: Publish the GitHub Release
+    needs: apk
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # For the subject of the latest commit, used in the release notes.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Check out the shared build steps
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: EdoSag/Zero-Trust-Core
+          ref: ${{ inputs.core-ref }}
+          path: .zt-core
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.apk.outputs.aab != ''
+        with:
+          name: ${{ needs.apk.outputs.aab }}
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.apk.outputs.apk }}
+
+      - uses: ./.zt-core/.github/actions/publish-release
+        with:
+          app-title: ${{ inputs.app-title }}
+          version: ${{ needs.apk.outputs.version }}
+          build: ${{ needs.apk.outputs.build }}
+          apk: ${{ needs.apk.outputs.apk }}
+          aab: ${{ needs.apk.outputs.aab }}

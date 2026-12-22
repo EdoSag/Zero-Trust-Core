@@ -120,6 +120,32 @@ jobs:
           ! awk 'BEGIN { RS = "<" } /^uses-permission/' "$m" \
             | grep -E 'android.permission.(RECEIVE_BOOT_COMPLETED|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT)"'
 
+  # The shared Android build steps (.github/actions) that apps use through
+  # .github/workflows/android-apk.yml, run on the example app.
+  android_build_steps:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/zero_trust_core/example } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.9 }
+      - run: flutter create --platforms=android --org bz.zerotrust .
+      - uses: ./.github/actions/write-env
+        with: { working-directory: packages/zero_trust_core/example }
+      - uses: ./.github/actions/signing-key
+        with: { allow-throwaway: 'true' }
+      - uses: ./.github/actions/gradle-fetch
+        with: { working-directory: packages/zero_trust_core/example }
+      - name: The steps left what a build needs
+        run: |
+          grep -q '^SUPABASE_URL=https://' .env
+          test -s "$CM_BUILD_DIR/codemagic.keystore"
+          keytool -list -keystore "$CM_BUILD_DIR/codemagic.keystore" -storepass "$CM_KEYSTORE_PASSWORD" | grep -q zerotrust
+          grep -q '^distributionUrl=file' android/gradle/wrapper/gradle-wrapper.properties
+      - run: flutter build apk --release
+
   zt_sharing_ui:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: packages/zt_sharing_ui } }

@@ -1,0 +1,54 @@
+# Puts the release keystore where every app's android/app/build.gradle.kts
+# looks for it (the shared CM_* names), or a throwaway key for a pull request.
+#
+# A pull request never gets the real key, whatever is passed in: a pull
+# request can change what its job runs, and whatever runs could copy the key.
+# Its APK is signed with a throwaway key and will not install over a released
+# app. Any other run without the key fails, so a release is never signed with
+# a throwaway key, unless allow-throwaway says this build is only a check.
+name: Zero-Trust signing key
+description: Restore the release keystore, or make a throwaway key for a pull request.
+
+inputs:
+  keystore-base64:
+    description: The release keystore, base64 encoded (ANDROID_KEYSTORE_BASE64).
+    required: false
+    default: ''
+  keystore-password:
+    description: Its password; store and key use the same one (ANDROID_KEYSTORE_PASSWORD).
+    required: false
+    default: ''
+  allow-throwaway:
+    description: "'true' lets a run that is not a pull request use a throwaway key (builds that are never released)."
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && inputs.keystore-base64 || '' }}
+        KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && inputs.keystore-password || '' }}
+        ALLOW_THROWAWAY: ${{ inputs.allow-throwaway }}
+      run: |
+        KEYSTORE="$RUNNER_TEMP/codemagic.keystore"
+        if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+        elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] || [ "$ALLOW_THROWAWAY" = "true" ]; then
+          echo "::notice::Signed with a throwaway key, so this APK will not install over a released app."
+          KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \
+            -alias zerotrust -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=Check build"
+        else
+          echo "::error::Missing signing secrets. Add ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD under Settings > Secrets and variables > Actions."
+          exit 1
+        fi
+        {
+          echo "CM_BUILD_DIR=$RUNNER_TEMP"
+          echo "CM_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+          echo "CM_KEY_ALIAS=zerotrust"
+          echo "CM_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+        } >> "$GITHUB_ENV"
