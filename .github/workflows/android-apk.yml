@@ -74,9 +74,17 @@ on:
         type: boolean
         default: true
       build-args:
-        description: Extra arguments for flutter build apk and appbundle. $BUILD holds the build number.
+        description: Extra arguments for both flutter build apk and appbundle, e.g. --flavor full. $BUILD holds the build number.
+        type: string
+        default: ''
+      apk-args:
+        description: Extra arguments for the APK only. The APK installs outside Google Play, so it is the direct channel.
         type: string
         default: --dart-define=ZT_CHANNEL=direct
+      bundle-args:
+        description: Extra arguments for the Google Play bundle only. With no ZT_CHANNEL it is the Play channel.
+        type: string
+        default: ''
       play-bundle:
         description: Build the Google Play bundle on releases and manual runs.
         type: boolean
@@ -218,7 +226,7 @@ jobs:
           # versionCode must grow with every build so updates install over
           # the previous APK; 1000 + run number stays above old pubspec codes.
           BUILD=$((1000 + GITHUB_RUN_NUMBER))
-          flutter build apk --release --build-number="$BUILD" ${{ inputs.build-args }}
+          flutter build apk --release --build-number="$BUILD" ${{ inputs.build-args }} ${{ inputs.apk-args }}
           # app-release.apk, or app-<flavor>-release.apk for an app with flavors.
           shopt -s nullglob
           BUILT=(build/app/outputs/flutter-apk/*release.apk)
@@ -240,13 +248,15 @@ jobs:
 
       - name: Build the Google Play bundle
         # Google Play takes an .aab, not an .apk. Only for releases and manual
-        # runs, so pull request checks stay fast. Same version code as the APK.
+        # runs, so pull request checks stay fast. Same version code as the APK,
+        # but not apk-args: without ZT_CHANNEL the app is the Play channel, so
+        # it leaves updates and payments to the store.
         if: inputs.play-bundle && (inputs.publish || github.event_name == 'workflow_dispatch')
         env:
           SLUG: ${{ inputs.app-slug }}
         run: |
           set -e
-          flutter build appbundle --release --build-number="$BUILD" ${{ inputs.build-args }}
+          flutter build appbundle --release --build-number="$BUILD" ${{ inputs.build-args }} ${{ inputs.bundle-args }}
           shopt -s nullglob
           BUILT=(build/app/outputs/bundle/*elease/*.aab)
           if [ ${#BUILT[@]} -ne 1 ]; then

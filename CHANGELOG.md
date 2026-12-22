@@ -13,7 +13,9 @@ Upgrade notes list what an app must change.
   APK as an artifact, and with `publish` the Google Play bundle and a GitHub
   Release from a job that alone may write. Inputs cover what differs between
   apps: `app-id` (empty skips the release checks), `database`, `build-args`
-  (flavors, `ZT_BUILD`), `play-bundle`, `tracker-check`, `java-version`,
+  for both builds (flavors), `apk-args` for the APK only (default
+  `ZT_CHANNEL=direct`), `bundle-args` for the Play bundle only (no channel
+  by default, so it stays the Play channel), `play-bundle`, `tracker-check`, `java-version`,
   `flutter-version`, `working-directory`. A flavored build's
   `app-<flavor>-release.apk` is found by itself.
 - **The same steps one by one** in `.github/actions/` for apps with their
