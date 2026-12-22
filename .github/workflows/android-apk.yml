@@ -101,6 +101,33 @@ on:
         description: Let a run that is not a pull request sign with a throwaway key. Never with publish.
         type: boolean
         default: false
+      analyze-args:
+        description: Extra arguments for flutter analyze, e.g. --no-fatal-infos.
+        type: string
+        default: ''
+      before-checks:
+        description: Shell script run after flutter pub get, before the release checks (fetch model files, etc.).
+        type: string
+        default: ''
+      after-tests:
+        description: Shell script run after analyze and the Flutter tests (Gradle unit tests, extra database checks).
+        type: string
+        default: ''
+      after-apk:
+        description: >-
+          Shell script run after the APK is built, with $APK, $VERSION, $BUILD and $APP_SLUG set. It can check
+          the APK or build more files; a file name appended to "$ZT_EXTRA_FILES" is kept as an artifact and
+          published with the release.
+        type: string
+        default: ''
+      after-bundle:
+        description: Shell script run after the Google Play bundle is built, with $AAB set too. Same $ZT_EXTRA_FILES as after-apk.
+        type: string
+        default: ''
+      release-notes:
+        description: Paragraph added to the release notes. {version}, {build} and {slug} are filled in.
+        type: string
+        default: ''
       working-directory:
         type: string
         default: .
@@ -124,6 +151,9 @@ on:
         value: ${{ jobs.apk.outputs.build }}
       apk:
         value: ${{ jobs.apk.outputs.apk }}
+      tag:
+        description: The release's tag, empty when nothing was published.
+        value: ${{ jobs.release.outputs.tag }}
 
 jobs:
   apk:
@@ -137,6 +167,8 @@ jobs:
       build: ${{ steps.files.outputs.build }}
       apk: ${{ steps.files.outputs.apk }}
       aab: ${{ steps.files.outputs.aab }}
+      extra: ${{ steps.files.outputs.extra }}
+      extra-artifact: ${{ steps.files.outputs.extra-artifact }}
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -148,6 +180,8 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      APP_SLUG: ${{ inputs.app-slug }}
     steps:
       - name: A release is never signed with a throwaway key
         if: inputs.publish && inputs.allow-throwaway-key
@@ -155,6 +189,12 @@ jobs:
         run: |
           echo "::error::publish and allow-throwaway-key cannot be on together."
           exit 1
+
+      - name: List for files the app's own steps add to the release
+        working-directory: .
+        run: |
+          : > "$RUNNER_TEMP/zt-extra-files"
+          echo "ZT_EXTRA_FILES=$RUNNER_TEMP/zt-extra-files" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -198,6 +238,12 @@ jobs:
 
       - run: flutter pub get
 
+      - name: The app's own steps before the checks
+        if: inputs.before-checks != ''
+        env:
+          ZT_SCRIPT: ${{ inputs.before-checks }}
+        run: bash -eo pipefail -c "$ZT_SCRIPT"
+
       - name: Release checks
         # Shared by every Zero-Trust app (packages/zt_release_checks): key,
         # sync and sign-in vectors with this app's dependencies, app setup,
@@ -213,13 +259,22 @@ jobs:
         run: dart run zt_release_checks --app "$APP_ID" $DATABASE
 
       - name: Analyze and test
+        env:
+          ANALYZE_ARGS: ${{ inputs.analyze-args }}
         run: |
-          flutter analyze
+          flutter analyze $ANALYZE_ARGS
           if [ -d test ]; then flutter test test/; fi
 
-      - name: Build the release APK
+      - name: The app's own tests
+        if: inputs.after-tests != ''
         env:
-          SLUG: ${{ inputs.app-slug }}
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          ZT_SCRIPT: ${{ inputs.after-tests }}
+        run: bash -eo pipefail -c "$ZT_SCRIPT"
+
+      - name: Build the release APK
         run: |
           set -e
           VERSION=$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)
@@ -234,13 +289,19 @@ jobs:
             echo "::error::Expected one release APK, found ${#BUILT[@]}: ${BUILT[*]}"
             exit 1
           fi
-          APK="$SLUG-$VERSION-build$BUILD.apk"
+          APK="$APP_SLUG-$VERSION-build$BUILD.apk"
           cp "${BUILT[0]}" "$APK"
           {
             echo "VERSION=$VERSION"
             echo "BUILD=$BUILD"
             echo "APK=$APK"
           } >> "$GITHUB_ENV"
+
+      - name: The app's own steps after the APK
+        if: inputs.after-apk != ''
+        env:
+          ZT_SCRIPT: ${{ inputs.after-apk }}
+        run: bash -eo pipefail -c "$ZT_SCRIPT"
 
       - name: No tracker code in the APK
         if: inputs.tracker-check
@@ -252,8 +313,6 @@ jobs:
         # but not apk-args: without ZT_CHANNEL the app is the Play channel, so
         # it leaves updates and payments to the store.
         if: inputs.play-bundle && (inputs.publish || github.event_name == 'workflow_dispatch')
-        env:
-          SLUG: ${{ inputs.app-slug }}
         run: |
           set -e
           flutter build appbundle --release --build-number="$BUILD" ${{ inputs.build-args }} ${{ inputs.bundle-args }}
@@ -263,9 +322,40 @@ jobs:
             echo "::error::Expected one release bundle, found ${#BUILT[@]}: ${BUILT[*]}"
             exit 1
           fi
-          AAB="$SLUG-$VERSION-build$BUILD.aab"
+          AAB="$APP_SLUG-$VERSION-build$BUILD.aab"
           cp "${BUILT[0]}" "$AAB"
           echo "AAB=$AAB" >> "$GITHUB_ENV"
+
+      - name: The app's own steps after the bundle
+        if: env.AAB != '' && inputs.after-bundle != ''
+        env:
+          ZT_SCRIPT: ${{ inputs.after-bundle }}
+        run: bash -eo pipefail -c "$ZT_SCRIPT"
+
+      - name: Gather the files the app's own steps added
+        id: extra
+        run: |
+          set -e
+          EXTRA=$(grep -v '^[[:space:]]*$' "$ZT_EXTRA_FILES" | sort -u | tr '\n' ' ' | sed 's/ $//' || true)
+          for f in $EXTRA; do
+            case "$f" in */*|.*) echo "::error::Extra files must be plain names in the app folder: $f"; exit 1;; esac
+            test -s "$f" || { echo "::error::Extra file missing or empty: $f"; exit 1; }
+          done
+          {
+            echo "extra=$EXTRA"
+            echo "paths<<ZTEOF"
+            for f in $EXTRA; do echo "$WORKDIR/$f"; done
+            echo "ZTEOF"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          WORKDIR: ${{ inputs.working-directory }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.extra.outputs.extra != ''
+        with:
+          name: ${{ env.APP_SLUG }}-${{ env.VERSION }}-build${{ env.BUILD }}-extra
+          path: ${{ steps.extra.outputs.paths }}
+          retention-days: 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: env.AAB != ''
@@ -288,7 +378,11 @@ jobs:
             echo "build=$BUILD"
             echo "apk=$APK"
             echo "aab=$AAB"
+            echo "extra=$EXTRA"
+            if [ -n "$EXTRA" ]; then echo "extra-artifact=$APP_SLUG-$VERSION-build$BUILD-extra"; fi
           } >> "$GITHUB_OUTPUT"
+        env:
+          EXTRA: ${{ steps.extra.outputs.extra }}
 
   # Publishing is a job of its own so that only it may write to the
   # repository. The build job above runs the code of every dependency.
@@ -300,6 +394,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     steps:
       # For the subject of the latest commit, used in the release notes.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -323,10 +419,19 @@ jobs:
         with:
           name: ${{ needs.apk.outputs.apk }}
 
-      - uses: ./.zt-core/.github/actions/publish-release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.apk.outputs.extra-artifact != ''
+        with:
+          name: ${{ needs.apk.outputs.extra-artifact }}
+
+      - id: publish
+        uses: ./.zt-core/.github/actions/publish-release
         with:
           app-title: ${{ inputs.app-title }}
           version: ${{ needs.apk.outputs.version }}
           build: ${{ needs.apk.outputs.build }}
           apk: ${{ needs.apk.outputs.apk }}
           aab: ${{ needs.apk.outputs.aab }}
+          extra-files: ${{ needs.apk.outputs.extra }}
+          extra-notes: ${{ inputs.release-notes }}
+          slug: ${{ inputs.app-slug }}

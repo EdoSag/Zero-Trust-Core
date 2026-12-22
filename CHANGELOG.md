@@ -18,6 +18,16 @@ Upgrade notes list what an app must change.
   by default, so it stays the Play channel), `play-bundle`, `tracker-check`, `java-version`,
   `flutter-version`, `working-directory`. A flavored build's
   `app-<flavor>-release.apk` is found by itself.
+- **Room for each app's own steps** without leaving the shared workflow:
+  `before-checks` (after `pub get`, e.g. fetching model files),
+  `after-tests` (Gradle unit tests, extra database checks, with the
+  throwaway Postgres), `after-apk` and `after-bundle` (check the built
+  files, or build more: a name appended to `$ZT_EXTRA_FILES` is kept as an
+  artifact and attached to the release, like an Offline edition or a Wear
+  OS APK), `analyze-args`, and `release-notes` (a paragraph added to the
+  notes, with `{version}`, `{build}` and `{slug}` filled in). The workflow
+  now also returns the release's `tag`, for jobs that add more files to it
+  afterwards (Browser and Doctor's Windows builds).
 - **The same steps one by one** in `.github/actions/` for apps with their
   own job layout (Camera, Keyboard, Assist, Doctor, Weather): `write-env`,
   `signing-key`, `gradle-fetch`, `publish-release`.

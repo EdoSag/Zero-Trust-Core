@@ -22,15 +22,33 @@ inputs:
     description: The Google Play bundle file name, empty for none.
     required: false
     default: ''
+  extra-files:
+    description: More files to attach, space separated (plain names in the current folder).
+    required: false
+    default: ''
+  extra-notes:
+    description: Paragraph added to the release notes. {version}, {build} and {slug} are filled in.
+    required: false
+    default: ''
+  slug:
+    description: The app's slug, for {slug} in extra-notes.
+    required: false
+    default: ''
   token:
     description: Token allowed to write releases.
     required: false
     default: ${{ github.token }}
 
+outputs:
+  tag:
+    description: The release's tag.
+    value: ${{ steps.publish.outputs.tag }}
+
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: publish
+      shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
         APP_TITLE: ${{ inputs.app-title }}
@@ -38,6 +56,9 @@ runs:
         BUILD: ${{ inputs.build }}
         APK: ${{ inputs.apk }}
         AAB: ${{ inputs.aab }}
+        EXTRA_FILES: ${{ inputs.extra-files }}
+        EXTRA_NOTES: ${{ inputs.extra-notes }}
+        SLUG: ${{ inputs.slug }}
       run: |
         TAG="v$VERSION-build$BUILD"
         SUBJECT=$(git log -1 --pretty=%s)
@@ -49,8 +70,18 @@ runs:
 
         The .aab file is for uploading to the Google Play Console; phones install the .apk."
         fi
-        gh release create "$TAG" "$APK" ${AAB:+"$AAB"} \
+        if [ -n "$EXTRA_NOTES" ]; then
+          EXTRA_NOTES=${EXTRA_NOTES//\{version\}/$VERSION}
+          EXTRA_NOTES=${EXTRA_NOTES//\{build\}/$BUILD}
+          EXTRA_NOTES=${EXTRA_NOTES//\{slug\}/$SLUG}
+          NOTES="$NOTES
+
+        $EXTRA_NOTES"
+        fi
+        read -r -a EXTRA <<< "$EXTRA_FILES"
+        gh release create "$TAG" "$APK" "${EXTRA[@]}" ${AAB:+"$AAB"} \
           --target "$GITHUB_SHA" \
           --title "$APP_TITLE $VERSION (build $BUILD)" \
           --notes "$NOTES" \
           --latest
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"
