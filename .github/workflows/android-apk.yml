@@ -110,7 +110,9 @@ on:
         type: string
         default: ''
       after-tests:
-        description: Shell script run after analyze and the Flutter tests (Gradle unit tests, extra database checks).
+        description: >-
+          Shell script run after analyze and the Flutter tests, with the test database up (extra database checks).
+          Gradle's wrapper does not exist yet at this point, so Gradle unit tests belong in after-apk.
         type: string
         default: ''
       after-apk:
