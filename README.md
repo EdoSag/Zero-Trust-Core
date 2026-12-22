@@ -1115,6 +1115,19 @@ What is different off the phone:
 `packages/zero_trust_core/example` is a small app that checks the encrypted
 store on each platform; CI builds it for the web. Run it on Linux, Windows or macOS by hand (see its README); the Actions runners here cannot reach the Ubuntu package servers to install GTK.
 
+## Android builds
+
+Apps build their signed APK with the reusable workflow
+`.github/workflows/android-apk.yml` (usage in its header): a short
+`android-apk.yml` in the app calls it, pinned to a Core commit, and passes
+its signing secrets. It writes `.env`, restores the release keystore (a pull
+request gets a throwaway key, never the real one), fetches Gradle with
+retries, runs the release checks, analyze and the tests, builds the APK and,
+on a release, publishes it with the Google Play bundle as a GitHub Release
+from a job of its own that alone may write. Apps with their own job layout
+use the same steps one by one from `.github/actions/`: `write-env`,
+`signing-key`, `gradle-fetch` and `publish-release`.
+
 ## Home screen widgets
 
 Android widgets in every app use the shared look in

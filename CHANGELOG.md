@@ -4,6 +4,29 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## Unreleased (Android build workflow)
+
+- **One Android build for every app.** `.github/workflows/android-apk.yml`
+  (`workflow_call`) does what each app's 250 to 320 line `android-apk.yml`
+  did: `.env`, signing key (throwaway for pull requests), Gradle with
+  retries, release checks with a throwaway Postgres, analyze and tests, the
+  APK as an artifact, and with `publish` the Google Play bundle and a GitHub
+  Release from a job that alone may write. Inputs cover what differs between
+  apps: `app-id` (empty skips the release checks), `database`, `build-args`
+  for both builds (flavors), `apk-args` for the APK only (default
+  `ZT_CHANNEL=direct`), `bundle-args` for the Play bundle only (no channel
+  by default, so it stays the Play channel), `play-bundle`, `tracker-check`, `java-version`,
+  `flutter-version`, `working-directory`. A flavored build's
+  `app-<flavor>-release.apk` is found by itself.
+- **The same steps one by one** in `.github/actions/` for apps with their
+  own job layout (Camera, Keyboard, Assist, Doctor, Weather): `write-env`,
+  `signing-key`, `gradle-fetch`, `publish-release`.
+- Upgrade: replace the app's `android-apk.yml` with the short call in the
+  workflow's header. Check names change from `apk` to `apk / apk` (and the
+  publish job to `apk / Publish the GitHub Release`); update branch rules
+  that require them. Release tags, file names and release notes stay the
+  same.
+
 ## 1.4.0
 
 Most of what every app wrote for itself now lives in the core: one startup
