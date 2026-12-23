@@ -4,7 +4,6 @@ import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -44,7 +43,7 @@ public final class ZtStatusProvider extends ContentProvider {
         } catch (SecurityException e) {
             return null;
         }
-        if (caller == null || !sameSigner(context, caller)) return null;
+        if (caller == null || !ZtSameSigner.matches(context, caller)) return null;
         final MatrixCursor cursor = new MatrixCursor(COLUMNS);
         final SharedPreferences prefs =
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -55,16 +54,6 @@ public final class ZtStatusProvider extends ContentProvider {
                 String.valueOf(!ZtScreenGuard.isOn(context))});
         cursor.addRow(new Object[]{"hook", HOOK_VERSION});
         return cursor;
-    }
-
-    static boolean sameSigner(Context context, String packageName) {
-        try {
-            return context.getPackageManager()
-                    .checkSignatures(context.getPackageName(), packageName)
-                    == PackageManager.SIGNATURE_MATCH;
-        } catch (RuntimeException e) {
-            return false;
-        }
     }
 
     @Override

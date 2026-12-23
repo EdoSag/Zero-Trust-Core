@@ -1,6 +1,6 @@
 name: zt_sharing_ui
-description: The shared screens for sharing between Zero-Trust users (invite by link or QR, join, compare codes, members). Separate from zero_trust_core so only apps that share ask for the camera.
-version: 0.1.0
+description: The shared screens for sharing between Zero-Trust users (invite by link or QR, join, compare codes, members, the name dialog, handing one thing out) and the family circles every app writes to. Separate from zero_trust_core so only apps that share ask for the camera.
+version: 0.2.0
 publish_to: none
 
 environment:

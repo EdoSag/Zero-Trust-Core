@@ -278,4 +278,220 @@ void main() {
     expect(find.text(ZtSharingStrings.en.gone), findsNothing);
     await done(tester, [a, b]);
   });
+
+  // ZT Calendar's shared calendar page on the shared one: its own rows
+  // (colour, busy times), its note, owners first, and its revision bumped
+  // after every change.
+  testWidgets(
+      'an app\'s own rows and note; owners first; told of every change '
+      'and of leaving',
+      timeout: const Timeout(Duration(seconds: 60)), (tester) async {
+    late ProviderContainer a, b;
+    late String spaceId;
+    await tester.runAsync(() async {
+      a = await unlocked(alice, 1);
+      b = await unlocked(bob, 2);
+      final spaces = a.read(ztSpacesProvider.notifier);
+      final space = await spaces.create(myName: 'Alice');
+      spaceId = space.id;
+      final link = await spaces.invite(spaceId);
+      await b
+          .read(ztSpacesProvider.notifier)
+          .answer(SpaceInviteLink.parse('$link'), myName: 'Aaron');
+      await spaces.confirm((await spaces.pendingJoins(spaceId)).single);
+      await spaces.syncNow(spaceId);
+      await spaces.refresh();
+      await until(a, (s) => (s[spaceId]?.space?.members.length ?? 0) == 2);
+    });
+    var changes = 0;
+    bool? left;
+    await pump(
+        tester,
+        a,
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => ZtSpacePage.open(
+                context,
+                spaceId: spaceId,
+                title: 'Family',
+                note: 'Members see every event in this calendar.',
+                settings: (context, entry) => [
+                  ListTile(
+                      key: const Key('my-colour'),
+                      title: Text('My colour (${entry.info.id == spaceId})')),
+                ],
+                onChanged: () => changes++,
+                onLeft: ({required deleted}) async => left = deleted,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ));
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(find.text('My colour (true)'), findsOneWidget);
+    expect(
+        find.text('Members see every event in this calendar.'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('my-colour'))).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('2 people')).top));
+    // Owners first, though "Aaron" comes before "Alice".
+    expect(tester.getRect(find.text('Alice (you)')).top,
+        lessThan(tester.getRect(find.byKey(const Key('zt-member-$bob'))).top));
+
+    // Make Aaron an owner: the app hears of it.
+    await tester.tap(find.byKey(const Key('zt-member-$bob')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Make owner'));
+      for (var i = 0; i < 20 && changes == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(changes, 1);
+
+    // Leave, after saying so: the app cleans up, then the page closes.
+    await tester.tap(find.byKey(const Key('zt-space-leave')));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave “Family”?'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('zt-space-confirm-leave')));
+      for (var i = 0; i < 40 && left == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(left, isFalse);
+    expect(changes, 2);
+    expect(find.text('open'), findsOneWidget, reason: 'the page closed');
+    await done(tester, [a, b]);
+  });
+
+  // ZT Meds keeps the name in its own profile, and scans with the app's
+  // scanner.
+  testWidgets(
+      'join with the app\'s scanner and the app\'s own name; the app hears '
+      'of the join',
+      timeout: const Timeout(Duration(seconds: 60)), (tester) async {
+    late ProviderContainer a, b;
+    late SpaceInviteLink link;
+    await tester.runAsync(() async {
+      a = await unlocked(alice, 1);
+      b = await unlocked(bob, 2);
+      final spaces = a.read(ztSpacesProvider.notifier);
+      link = await spaces.invite((await spaces.create(myName: 'Alice')).id);
+    });
+    String? saved;
+    JoinStarted? joined;
+    await pump(
+        tester,
+        b,
+        ZtJoinSpacePage(
+          scan: (context) async => '$link',
+          readName: (ref) async => 'Bobby',
+          saveName: (ref, name) async => saved = name,
+          onJoined: (started) => joined = started,
+        ));
+    await settle(tester);
+    final nameField = find.byKey(const Key('zt-join-name'));
+    expect(tester.widget<TextFormField>(nameField).controller?.text, 'Bobby');
+    await tester.tap(find.byTooltip('Scan QR code'));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextFormField>(find.byKey(const Key('zt-join-link')))
+            .controller
+            ?.text,
+        '$link');
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('zt-join-submit')));
+      for (var i = 0;
+          i < 40 && find.byKey(const Key('zt-join-code')).evaluate().isEmpty;
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(saved, 'Bobby');
+    expect(joined?.verificationCode,
+        tester.widget<Text>(find.byKey(const Key('zt-join-code'))).data);
+    expect(
+        await tester.runAsync(() => b.read(ztSharingNameProvider).read()), '',
+        reason: 'the app kept the name, not the shared store');
+    await done(tester, [a, b]);
+  });
+
+  // From ZT Calendar's sharing_screens_test.
+  for (final locale in const [Locale('en'), Locale('he')]) {
+    testWidgets(
+        'join page: link, name and Join fit the screen; a bad link says '
+        'so ($locale)',
+        timeout: const Timeout(Duration(seconds: 60)), (tester) async {
+      late ProviderContainer b;
+      await tester.runAsync(() async => b = await unlocked(bob, 2));
+      await pump(tester, b, const ZtJoinSpacePage(), locale: locale);
+      await settle(tester);
+      final s = ZtSharingStrings.forLocale(locale);
+      expectOnScreen(tester, const Key('zt-join-submit'));
+      final link = tester.getRect(find.byKey(const Key('zt-join-link')));
+      final name = tester.getRect(find.byKey(const Key('zt-join-name')));
+      // The name field sits under the link field, not on top of it.
+      expect(name.top, greaterThanOrEqualTo(link.bottom));
+      await tester.enterText(
+          find.byKey(const Key('zt-join-link')), 'https://example.com');
+      await tester.enterText(find.byKey(const Key('zt-join-name')), 'Dana');
+      await tester.tap(find.byKey(const Key('zt-join-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text(s.inviteInvalid('Zero-Trust Notes')), findsOneWidget);
+      await done(tester, [b]);
+    });
+  }
+
+  // From ZT Gallery's "new shared album: name it, then your name".
+  testWidgets('name the shared thing, then your name; both remembered',
+      timeout: const Timeout(Duration(seconds: 60)), (tester) async {
+    late ProviderContainer a;
+    await tester.runAsync(() async => a = await unlocked(alice, 1));
+    (String, String)? created;
+    await pump(
+        tester,
+        a,
+        Consumer(
+          builder: (context, ref, _) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                final album = await ztAskName(context,
+                    title: 'Album name',
+                    action: 'Create',
+                    fieldKey: const Key('albumName'),
+                    actionKey: const Key('albumNameDone'));
+                if (album == null || !context.mounted) return;
+                final me = await ztAskSharingName(context, ref, title: album);
+                if (me != null) created = (album, me);
+              },
+              child: const Text('new'),
+            ),
+          ),
+        ));
+    await tester.tap(find.text('new'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('albumName')), 'Beach');
+    await tester.tap(find.byKey(const Key('albumNameDone')));
+    await settle(tester);
+    expect(find.text(ZtSharingStrings.en.sharingExplain), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('zt-sharing-name')), ' Edo ');
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('zt-sharing-name-ok')));
+      for (var i = 0; i < 40 && created == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(created, ('Beach', 'Edo'));
+    expect(await tester.runAsync(() => a.read(ztSharingNameProvider).read()),
+        'Edo');
+    await done(tester, [a]);
+  });
 }
