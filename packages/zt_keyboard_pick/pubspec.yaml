@@ -1,0 +1,33 @@
+name: zt_keyboard_pick
+description: Pick for the keyboard. Another Zero-Trust app (ZT Keyboard, ZT Browser, ZT Time) opens this one, the user taps what to hand over, and only that text goes back. The Android check of who asks, the request and answer, and the pick page each app fills with its own items. Android only.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Same repository, same commit as the app's zero_trust_core pin. The
+  # Android side calls the core's ZtSameSigner and ZtIntents.
+  zero_trust_core:
+    path: ../zero_trust_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.sagron.zt_keyboard_pick
+        pluginClass: ZtKeyboardPickPlugin
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
