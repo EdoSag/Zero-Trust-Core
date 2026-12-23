@@ -4,6 +4,35 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## Unreleased (release D)
+
+### Sharing screens and family circles (`zt_sharing_ui` 0.2.0)
+
+- **Room for an app's own parts on the shared screens.** `ZtSpacePage`
+  takes `settings` (the app's own rows), `note`, `onChanged` (after every
+  role change, removal, person let in or turned down, and leaving) and
+  `onLeft` (the app's clean-up once left or deleted). `ZtInvitePage`,
+  `ztConfirmJoin` and `ZtJoinRequestCards` take `onChanged`.
+  `ZtJoinSpacePage` takes `scan` (the app's QR scanner), `readName` and
+  `saveName` (where the name lives, default `ztSharingNameProvider`) and
+  `onJoined`. Members are listed owners first, then by name.
+- **An app's own words.** `ZtSharingStrings.from(base)` and
+  `ZtSharingStringsScope` let an app keep its wording ("Admin",
+  "Caregiver") for any of the sharing strings.
+- **One name dialog**, `ztAskName` / `ZtNameDialog`, for naming a shared
+  list, album, address book or team; `ztAskSharingName` uses it.
+- **`ZtShareOutPage`**, with `ZtPickOne` and `ZtPickMany`, for handing one
+  thing out of the app after a single press (Medical ID, a report).
+- **Family circles:** `ztFamilyCirclesProvider` (`ZtFamilyCircle`: name,
+  owner or not, members, items), `ztFamilyLoadingProvider`,
+  `ztFamilyRevisionProvider`, and `ztFamilyPublisherProvider` with `save`,
+  `delete`, `read` and `publish(ZtFamilyPublication)`; `ztFamilyDiff`,
+  `ztFamilyWrittenBy` and `ztFamilyCircleName` for tests. Empty and
+  write-free while locked; refreshed after every write; one publication at
+  a time.
+- Upgrade: nothing changes for apps that don't use the new parts. Apps
+  moving to them drop their own copies (see the pull request).
+
 ## Unreleased (Android build workflow)
 
 - **One Android build for every app.** `.github/workflows/android-apk.yml`
