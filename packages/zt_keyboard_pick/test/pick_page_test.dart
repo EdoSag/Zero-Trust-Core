@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zt_keyboard_pick/testing.dart';
@@ -308,6 +310,57 @@ void main() {
     await tester.tap(find.text('Name'));
     await tester.pumpAndSettle();
     expect(picked(), const ZtPickAnswer('Dana'));
+  });
+
+  testWidgets('going back while a choice is read: the late answer is dropped',
+      (tester) async {
+    final details = Completer<List<ZtPickEntry>>();
+    final prompt = Completer<ZtPickAnswer?>();
+    final picked = await _open(
+      tester,
+      ZtPickPage(
+        title: 'Insert',
+        sections: (_) => [
+          ZtPickSection(entries: [
+            ZtPickEntry(title: 'Dana', loadChoices: () => details.future),
+          ]),
+        ],
+      ),
+    );
+    await tester.tap(find.text('Dana'));
+    await tester.pump();
+    await tester.pageBack();
+    await tester.pump();
+    // Read while the page slides away: no sheet, and the screen under it
+    // stays.
+    details.complete([
+      ZtPickEntry.value('Dana', label: 'Name'),
+      ZtPickEntry.value('+972 50 000 0000', label: 'Mobile'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(picked(), isNull);
+    expect(find.text('Mobile'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+
+    final again = await _open(
+      tester,
+      ZtPickPage(
+        title: 'Insert',
+        sections: (_) => [
+          ZtPickSection(entries: [
+            ZtPickEntry(title: 'Card', onPick: (_) => prompt.future),
+          ]),
+        ],
+      ),
+    );
+    await tester.tap(find.text('Card'));
+    await tester.pump();
+    await tester.pageBack();
+    await tester.pump();
+    prompt.complete(const ZtPickAnswer('4111'));
+    await tester.pumpAndSettle();
+    expect(again(), isNull);
+    expect(find.text('open'), findsOneWidget);
   });
 
   testWidgets('sections with titles; a spinner while loading', (tester) async {

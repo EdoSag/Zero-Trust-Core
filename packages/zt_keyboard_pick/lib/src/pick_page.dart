@@ -136,14 +136,18 @@ class _ZtPickPageState extends State<ZtPickPage> {
   /// A tap is being worked out (a sheet, a prompt): others wait.
   bool _busy = false;
 
-  void _answer(ZtPickAnswer answer) => Navigator.of(context).pop(answer);
+  /// Still the page on top: not gone back from while a choice was being
+  /// read or a prompt was open (the page stays mounted while it slides
+  /// away), so a late answer never closes the screen under it.
+  bool get _onTop => ModalRoute.isCurrentOf(context) != false;
 
   Future<void> _tap(ZtPickEntry entry) async {
     if (_busy) return;
     _busy = true;
     try {
       final answer = await _resolve(entry);
-      if (answer != null && mounted) _answer(answer);
+      if (answer != null && mounted && _onTop)
+        Navigator.of(context).pop(answer);
     } finally {
       _busy = false;
     }
@@ -172,7 +176,7 @@ class _ZtPickPageState extends State<ZtPickPage> {
       } on Object {
         // Not readable now: offer what the row has.
       }
-      if (!mounted) return null;
+      if (!mounted || !_onTop) return null;
     }
     if (choices.isEmpty) return null;
     final ZtPickEntry? picked;
@@ -181,7 +185,7 @@ class _ZtPickPageState extends State<ZtPickPage> {
     } else {
       picked = await _sheet(choices);
     }
-    if (picked == null || !mounted) return null;
+    if (picked == null || !mounted || !_onTop) return null;
     return (await _resolve(picked))?.withItem(item);
   }
 
