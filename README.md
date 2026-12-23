@@ -27,7 +27,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_assist` | Flutter plugin: ask ZT Assist, the private AI on the same phone, to summarize, rewrite, proofread, translate or title a text |
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
-| `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
+| `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes, the name dialog, handing one thing out of the app) and the family circles every app reads and writes (one publisher), English and Hebrew |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
 | `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), one calendar-file (.ics) reader (`IcsFile`) and the public holiday feeds, shared by ZT Calendar, Clock, Phone and Mail (see its README) |
 | `packages/zt_quick_add` | Pure Dart: one reader for a typed line (`parseQuickAdd`: "Lunch with Dana tomorrow at 1" into a title, day, time, length, repeat, place, priority and tags, English and Hebrew) for ZT Calendar and Tasks, and ZT Assist's day, time and length readers (see its README) |
@@ -608,14 +608,64 @@ ZtJoinSpacePage.open(context, initialLink: link);   // from a pasted/opened link
 ZtJoinRequestCards(titleOf: (spaceId) => ...);      // on the home screen
 ```
 
-`ZtSpacePage` lists members (owners can make owner, make member, remove),
-people waiting to join, Invite, Leave and Delete for everyone; a person who
-answered but isn't let in yet sees the code to compare. `ZtInvitePage` makes a
-one-person invite (optionally as owner) with a QR code, Copy and Send.
-`ZtJoinSpacePage` refuses links for another app. The name others see is
-remembered in the account's own store (`ztSharingNameProvider`). Text comes
-from `ZtSharingStrings` (English and Hebrew, by the app's locale); the app's
-name comes from `ZtAppConfig.displayName`.
+`ZtSpacePage` lists members (owners first; owners can make owner, make
+member, remove), people waiting to join, Invite, Leave and Delete for
+everyone; a person who answered but isn't let in yet sees the code to
+compare. `ZtInvitePage` makes a one-person invite (optionally as owner, once,
+for 7 days) with a QR code, Copy and Send. `ZtJoinSpacePage` refuses links for
+another app. The name others see is remembered in the account's own store
+(`ztSharingNameProvider`). Text comes from `ZtSharingStrings` (English and
+Hebrew, by the app's locale); the app's name comes from
+`ZtAppConfig.displayName`.
+
+What an app adds of its own (ZT Calendar, ZT Meds):
+
+```dart
+ZtSpacePage.open(context,
+    spaceId: id, title: name,
+    settings: (context, entry) => [/* own colour, busy times, rename */],
+    note: l.sharedPrivacyNote,
+    onChanged: () => ref.read(sharedRevisionProvider.notifier).bump(),
+    onLeft: ({required deleted}) => forgetMyChoice(id));
+ZtJoinSpacePage.open(context,
+    scan: (context) => scanInviteQr(context),          // the app's scanner
+    readName: (ref) async => (await ref.read(meProvider.future)).name,
+    saveName: (ref, name) => saveMyName(ref, name),
+    onJoined: (_) => bump());
+```
+
+An app keeps its own words for some strings ("Admin", "Caregiver") by
+extending `ZtSharingStrings` with `ZtSharingStrings.from(base)` and putting
+`ZtSharingStringsScope(strings: (context, base) => MyWords(context.l10n, base))`
+in `MaterialApp.builder`, so dialogs see it too.
+
+`ztAskName(context, title:, label:, hint:, action:, maxLength:)` asks for a
+name (a shared list's, album's, book's or team's): trimmed, never empty, null
+when cancelled. `ztAskSharingName` uses it for the name the others see.
+
+`ZtShareOutPage` hands one thing out of the app (ZT Meds' Medical ID for ZT
+Phone, ZT Fitness' report): the app's choices (`ZtPickOne`, `ZtPickMany`), a
+notice of what leaves and how, and one button that runs one press at a time;
+nothing leaves before it, going back shares nothing.
+
+Family circles (S-10), for every app that keeps items in ZT Family's
+circle:
+
+```dart
+ref.watch(ztFamilyCirclesProvider);      // open circles: name, members, items
+ref.watch(ztFamilyLoadingProvider);      // until they are read
+final publisher = ref.read(ztFamilyPublisherProvider);
+await publisher.save(circleId, ZtFamilySpace.itemId('calendar', 'event', id), json);
+await publisher.publish(ZtFamilyPublication(
+    app: 'tasks', want: (circle) => itemsFor(circle.spaceId, circle.myUserId)));
+```
+
+Locked, the circles are empty (without opening the family spaces) and
+nothing is written; a run stops before its next write when the vault locks.
+Every write here bumps `ztFamilyRevisionProvider`, so the circles are read
+again at once, offline too. `publish` saves only what changed, removes only
+this account's items (or what the app's `mayDelete` allows), and runs one at
+a time: asked while one runs, only the newest waiting one runs after it.
 
 ### Reading another app's items (`packages/zt_suite_items`)
 

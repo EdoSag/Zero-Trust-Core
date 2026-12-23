@@ -6,6 +6,8 @@ Upgrade notes list what an app must change.
 
 ## Unreleased (release D)
 
+### Pick for the keyboard and the same-signer check
+
 - **Pick for the keyboard** (`packages/zt_keyboard_pick`, new). The
   Android side of `bz.zerotrust.action.PICK_TEXT` (ZT Keyboard's "Insert
   from ZT apps" key and its card and code chips, ZT Browser's "Fill card",
@@ -31,6 +33,33 @@ Upgrade notes list what an app must change.
   `zt_keyboard_pick` (same commit as its core pin), calls
   `ZtKeyboardPick.onCreate(this)` and `isPick` where it called `TextPick`,
   and drops `TextPick.kt` (or `CodePick.kt`) and its pick channel.
+
+### Sharing screens and family circles (`zt_sharing_ui` 0.2.0)
+
+- **Room for an app's own parts on the shared screens.** `ZtSpacePage`
+  takes `settings` (the app's own rows), `note`, `onChanged` (after every
+  role change, removal, person let in or turned down, and leaving) and
+  `onLeft` (the app's clean-up once left or deleted). `ZtInvitePage`,
+  `ztConfirmJoin` and `ZtJoinRequestCards` take `onChanged`.
+  `ZtJoinSpacePage` takes `scan` (the app's QR scanner), `readName` and
+  `saveName` (where the name lives, default `ztSharingNameProvider`) and
+  `onJoined`. Members are listed owners first, then by name.
+- **An app's own words.** `ZtSharingStrings.from(base)` and
+  `ZtSharingStringsScope` let an app keep its wording ("Admin",
+  "Caregiver") for any of the sharing strings.
+- **One name dialog**, `ztAskName` / `ZtNameDialog`, for naming a shared
+  list, album, address book or team; `ztAskSharingName` uses it.
+- **`ZtShareOutPage`**, with `ZtPickOne` and `ZtPickMany`, for handing one
+  thing out of the app after a single press (Medical ID, a report).
+- **Family circles:** `ztFamilyCirclesProvider` (`ZtFamilyCircle`: name,
+  owner or not, members, items), `ztFamilyLoadingProvider`,
+  `ztFamilyRevisionProvider`, and `ztFamilyPublisherProvider` with `save`,
+  `delete`, `read` and `publish(ZtFamilyPublication)`; `ztFamilyDiff`,
+  `ztFamilyWrittenBy` and `ztFamilyCircleName` for tests. Empty and
+  write-free while locked; refreshed after every write; one publication at
+  a time.
+- Upgrade: nothing changes for apps that don't use the new parts. Apps
+  moving to them drop their own copies (see the pull request).
 
 ## 1.5.0
 
