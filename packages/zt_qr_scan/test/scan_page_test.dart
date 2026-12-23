@@ -250,39 +250,39 @@ void main() {
     final light = find.byKey(const Key('zt-qr-scan-light'));
     expect(light, findsNothing);
     camera.ready();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(light, findsOneWidget);
     expect(find.byTooltip(en.lightOn), findsOneWidget);
 
     await tester.tap(light);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(camera.toggles, 1);
     expect(find.byTooltip(en.lightOff), findsOneWidget);
   });
 
-  testWidgets('no light button unless the app asks, or with no light', (
-    tester,
-  ) async {
-    final withLight = FakeCamera(light: true);
+  testWidgets('no light button unless the app asks for one', (tester) async {
+    final camera = FakeCamera(light: true);
     await openPage(
       tester,
-      ZtQrScanPage<String>(accept: readInvite, scanView: withLight.build),
+      ZtQrScanPage<String>(accept: readInvite, scanView: camera.build),
     );
-    withLight.ready();
-    await tester.pump();
+    camera.ready();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('zt-qr-scan-light')), findsNothing);
+  });
 
-    final noLight = FakeCamera();
+  testWidgets('no light button when the camera has no light', (tester) async {
+    final camera = FakeCamera();
     await openPage(
       tester,
       ZtQrScanPage<String>(
         accept: readInvite,
         light: true,
-        scanView: noLight.build,
+        scanView: camera.build,
       ),
     );
-    noLight.ready();
-    await tester.pump();
+    camera.ready();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('zt-qr-scan-light')), findsNothing);
   });
 
