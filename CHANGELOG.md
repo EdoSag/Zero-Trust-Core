@@ -4,6 +4,46 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## 1.5.0
+
+One Android build for every app: the reusable workflow and its shared steps.
+No package code changed since 1.4.0, so an app's Dart and Android code need
+nothing; only its `android-apk.yml` moves. All 25 apps already call the
+workflow on Dev from Core commit `52ea3a0` and move to this release by
+changing that pin.
+
+- **One Android build for every app.** `.github/workflows/android-apk.yml`
+  (`workflow_call`) does what each app's 250 to 320 line `android-apk.yml`
+  did: `.env`, signing key (throwaway for pull requests), Gradle with
+  retries, release checks with a throwaway Postgres, analyze and tests, the
+  APK as an artifact, and with `publish` the Google Play bundle and a GitHub
+  Release from a job that alone may write. Inputs cover what differs between
+  apps: `app-id` (empty skips the release checks), `database`, `build-args`
+  for both builds (flavors), `apk-args` for the APK only (default
+  `ZT_CHANNEL=direct`), `bundle-args` for the Play bundle only (no channel
+  by default, so it stays the Play channel), `play-bundle`, `tracker-check`, `java-version`,
+  `flutter-version`, `working-directory`. A flavored build's
+  `app-<flavor>-release.apk` is found by itself.
+- **Room for each app's own steps** without leaving the shared workflow:
+  `before-checks` (after `pub get`, e.g. fetching model files),
+  `after-tests` (extra database checks, with the throwaway Postgres;
+  Gradle's wrapper does not exist yet here, so Gradle tasks go in
+  `after-apk`), `after-apk` and `after-bundle` (check the built
+  files, or build more: a name appended to `$ZT_EXTRA_FILES` is kept as an
+  artifact and attached to the release, like an Offline edition or a Wear
+  OS APK), `analyze-args`, and `release-notes` (a paragraph added to the
+  notes, with `{version}`, `{build}` and `{slug}` filled in). The workflow
+  now also returns the release's `tag`, for jobs that add more files to it
+  afterwards (Browser and Doctor's Windows builds).
+- **The same steps one by one** in `.github/actions/` for apps with their
+  own job layout (Keyboard): `write-env`,
+  `signing-key`, `gradle-fetch`, `publish-release`.
+- Upgrade: replace the app's `android-apk.yml` with the short call in the
+  workflow's header. Check names change from `apk` to `apk / apk` (and the
+  publish job to `apk / Publish the GitHub Release`); update branch rules
+  that require them. Release tags, file names and release notes stay the
+  same.
+
 ## 1.4.0
 
 Most of what every app wrote for itself now lives in the core: one startup

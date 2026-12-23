@@ -1,0 +1,87 @@
+# Publishes a built APK (and its Google Play bundle) as a GitHub Release on
+# the commit being built, marked latest. Run it from a job of its own that
+# alone may write to the repository, after checking out the app (the release
+# notes use the latest commit's subject).
+name: Zero-Trust GitHub Release
+description: Publish the APK and bundle as a GitHub Release.
+
+inputs:
+  app-title:
+    description: The app's name, e.g. Zero-Trust Notes.
+    required: true
+  version:
+    description: The version from pubspec.yaml, e.g. 1.2.3.
+    required: true
+  build:
+    description: The build number the APK was built with.
+    required: true
+  apk:
+    description: The APK file name.
+    required: true
+  aab:
+    description: The Google Play bundle file name, empty for none.
+    required: false
+    default: ''
+  extra-files:
+    description: More files to attach, space separated (plain names in the current folder).
+    required: false
+    default: ''
+  extra-notes:
+    description: Paragraph added to the release notes. {version}, {build} and {slug} are filled in.
+    required: false
+    default: ''
+  slug:
+    description: The app's slug, for {slug} in extra-notes.
+    required: false
+    default: ''
+  token:
+    description: Token allowed to write releases.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  tag:
+    description: The release's tag.
+    value: ${{ steps.publish.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - id: publish
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        APP_TITLE: ${{ inputs.app-title }}
+        VERSION: ${{ inputs.version }}
+        BUILD: ${{ inputs.build }}
+        APK: ${{ inputs.apk }}
+        AAB: ${{ inputs.aab }}
+        EXTRA_FILES: ${{ inputs.extra-files }}
+        EXTRA_NOTES: ${{ inputs.extra-notes }}
+        SLUG: ${{ inputs.slug }}
+      run: |
+        TAG="v$VERSION-build$BUILD"
+        SUBJECT=$(git log -1 --pretty=%s)
+        NOTES="Latest change: $SUBJECT
+
+        Download **$APK** below and open it on your phone to install or update. Android may ask you to allow installs from this source the first time."
+        if [ -n "$AAB" ]; then
+          NOTES="$NOTES
+
+        The .aab file is for uploading to the Google Play Console; phones install the .apk."
+        fi
+        if [ -n "$EXTRA_NOTES" ]; then
+          EXTRA_NOTES=${EXTRA_NOTES//\{version\}/$VERSION}
+          EXTRA_NOTES=${EXTRA_NOTES//\{build\}/$BUILD}
+          EXTRA_NOTES=${EXTRA_NOTES//\{slug\}/$SLUG}
+          NOTES="$NOTES
+
+        $EXTRA_NOTES"
+        fi
+        read -r -a EXTRA <<< "$EXTRA_FILES"
+        gh release create "$TAG" "$APK" "${EXTRA[@]}" ${AAB:+"$AAB"} \
+          --target "$GITHUB_SHA" \
+          --title "$APP_TITLE $VERSION (build $BUILD)" \
+          --notes "$NOTES" \
+          --latest
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"

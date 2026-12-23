@@ -60,7 +60,7 @@ dependencies:
       path: packages/zero_trust_core
       # The full commit of a release tag (a tag can be moved, a commit
       # cannot). Keep the tag in the comment; see CHANGELOG.md.
-      ref: 0123456789abcdef0123456789abcdef01234567  # v1.4.0
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.5.0
 ```
 
 ```dart
@@ -1114,6 +1114,22 @@ What is different off the phone:
 
 `packages/zero_trust_core/example` is a small app that checks the encrypted
 store on each platform; CI builds it for the web. Run it on Linux, Windows or macOS by hand (see its README); the Actions runners here cannot reach the Ubuntu package servers to install GTK.
+
+## Android builds
+
+Apps build their signed APK with the reusable workflow
+`.github/workflows/android-apk.yml` (usage in its header): a short
+`android-apk.yml` in the app calls it, pinned to a Core commit, and passes
+its signing secrets. It writes `.env`, restores the release keystore (a pull
+request gets a throwaway key, never the real one), fetches Gradle with
+retries, runs the release checks, analyze and the tests, builds the APK and,
+on a release, publishes it with the Google Play bundle as a GitHub Release
+from a job of its own that alone may write. Steps that only one app needs go
+in its hooks (`before-checks`, `after-tests`, `after-apk`, `after-bundle`,
+`release-notes`); Gradle tasks belong in `after-apk`, because Gradle's
+wrapper only exists after the first build. Apps with their own job layout
+use the same steps one by one from `.github/actions/`: `write-env`,
+`signing-key`, `gradle-fetch` and `publish-release`.
 
 ## Home screen widgets
 
