@@ -107,6 +107,28 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
+  testWidgets('a code that comes while going back pops nothing more', (
+    tester,
+  ) async {
+    final camera = FakeCamera();
+    final result = await openPage(
+      tester,
+      ZtQrScanPage<String>(accept: readInvite, scanView: camera.build),
+    );
+    camera.ready();
+    Navigator.of(tester.element(find.byType(ZtQrScanPage<String>))).pop();
+    await tester.pump();
+    // The page is still on screen, sliding away.
+    expect(find.byType(ZtQrScanPage<String>), findsOneWidget);
+    camera.read('zt:late');
+    await tester.pumpAndSettle();
+
+    expect(result.pops, 1);
+    expect(result.value, isNull);
+    expect(camera.pauses, 0);
+    expect(find.text('open'), findsOneWidget);
+  });
+
   testWidgets('empty codes and other kinds of code are skipped', (
     tester,
   ) async {

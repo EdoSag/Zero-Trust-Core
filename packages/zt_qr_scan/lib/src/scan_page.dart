@@ -115,6 +115,7 @@ class _ZtQrScanPageState<T> extends State<ZtQrScanPage<T>> {
   bool _wrong = false;
   bool _hasLight = false;
   bool _lightOn = false;
+  ModalRoute<Object?>? _route;
 
   bool get _anyFormat => widget.formats.isEmpty;
 
@@ -136,6 +137,8 @@ class _ZtQrScanPageState<T> extends State<ZtQrScanPage<T>> {
 
   void _code(ZtScannedCode code) {
     if (_done || !mounted || _refused || code.text.isEmpty) return;
+    // Gone back, or another page on top: a code now must not pop anything.
+    if (_route?.isCurrent == false) return;
     if (!_anyFormat && !widget.formats.contains(code.format)) return;
     T? value;
     try {
@@ -190,6 +193,7 @@ class _ZtQrScanPageState<T> extends State<ZtQrScanPage<T>> {
 
   @override
   Widget build(BuildContext context) {
+    _route = ModalRoute.of(context);
     final s = ZtQrScanStrings.of(context);
     final theme = Theme.of(context);
     final view =
