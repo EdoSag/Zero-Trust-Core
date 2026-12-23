@@ -146,8 +146,9 @@ class _ZtPickPageState extends State<ZtPickPage> {
     _busy = true;
     try {
       final answer = await _resolve(entry);
-      if (answer != null && mounted && _onTop)
+      if (answer != null && mounted && _onTop) {
         Navigator.of(context).pop(answer);
+      }
     } finally {
       _busy = false;
     }
