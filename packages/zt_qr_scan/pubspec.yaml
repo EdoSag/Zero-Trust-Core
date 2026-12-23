@@ -1,0 +1,28 @@
+name: zt_qr_scan
+description: The QR scan page the Zero-Trust apps share (the camera, its refused state, a check of each code before the page returns it, an optional light) and reading a QR code out of a picked picture. Separate from zero_trust_core so only apps that scan ask for the camera.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The suite's scanner (ZXing on Android, no Google services). All eight
+  # scanning apps and zt_sharing_ui pin this range and lock 2.1.2.
+  qr_code_scanner_plus: ">=2.1.2 <2.2.0"
+  # A QR code in a picked picture, read on the phone (pure Dart), as ZT
+  # Authenticator and ZT Wallet did.
+  image: ^4.12.0
+  zxing2: ^0.2.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  # Draws real QR codes for the picture reader's tests.
+  qr: ^3.0.2
