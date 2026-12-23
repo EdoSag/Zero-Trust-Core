@@ -99,6 +99,11 @@ class ZtFamilyRevision extends Notifier<int> {
   void bump() => state++;
 }
 
+/// What [ztFamilyCirclesProvider] holds while there is nothing to read
+/// yet (locked, or the circles not listed yet): empty, but no answer, so
+/// [ztFamilyLoadingProvider] can tell it from a circle list that is empty.
+final List<ZtFamilyCircle> _notRead = List.unmodifiable(const <Never>[]);
+
 /// The account's family circles this phone can open. Empty while locked
 /// (without opening the family spaces), in a vault kept on this device
 /// only, or with no circle (or no ZT Family) on the account.
@@ -106,22 +111,32 @@ final ztFamilyCirclesProvider =
     FutureProvider<List<ZtFamilyCircle>>((ref) async {
   ref.watch(ztFamilyRevisionProvider);
   // Locked: nothing to open, and no family spaces to start watching.
-  if (ref.watch(vaultControllerProvider) is! VaultUnlocked) return const [];
+  if (ref.watch(vaultControllerProvider) is! VaultUnlocked) return _notRead;
   final circles = ref.watch(ztFamilySpacesProvider);
+  if (circles.loading || !circles.ready) return _notRead;
   return [
     for (final e in circles.entries)
       if (e.space case final space?) await ZtFamilyCircle.read(space),
   ];
 });
 
-/// Whether the circles are still being opened: until they are, nobody can
-/// tell what the family shares (ZT Authenticator waits for it before it
-/// hands a code to the keyboard).
+/// Whether the circles are still being opened or read: until they are,
+/// nobody can tell what the family shares (ZT Authenticator waits for it
+/// before it hands a code to the keyboard). Reading them again after a
+/// write or a sync isn't loading (the last list stands), but reading them
+/// after there was nothing to read (just unlocked) is: that empty list was
+/// no answer.
 final ztFamilyLoadingProvider = Provider<bool>((ref) {
   if (ref.watch(vaultControllerProvider) is! VaultUnlocked) return false;
-  if (ref.watch(ztFamilySpacesProvider.select((s) => s.loading))) return true;
+  final (loading, ready, failed) = ref.watch(ztFamilySpacesProvider
+      .select((s) => (s.loading, s.ready, s.error != null)));
+  if (loading) return true;
+  // Not open yet and no error: still opening (a vault kept on this device
+  // only has no circles to wait for).
+  if (!ready && !failed && !ref.watch(ztLocalVaultOpenProvider)) return true;
   final circles = ref.watch(ztFamilyCirclesProvider);
-  return !circles.hasValue && !circles.hasError;
+  if (!circles.hasValue && !circles.hasError) return true;
+  return circles.isLoading && identical(circles.value, _notRead);
 });
 
 /// What to save and delete in one circle.

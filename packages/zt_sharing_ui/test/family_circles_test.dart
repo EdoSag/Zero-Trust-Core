@@ -494,4 +494,43 @@ void main() {
       expect(bobs.read(ztFamilyLoadingProvider), isFalse);
     });
   });
+
+  test(
+      'just unlocked, the empty list from while locked is no answer: '
+      'loading until the circles are read', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final (_, b, _) = await _family();
+    final bobs = _phone(b);
+    bobs.listen(ztFamilyLoadingProvider, (_, __) {});
+    bobs.listen(ztFamilyCirclesProvider, (_, __) {});
+    await _unlock(bobs, 2);
+    for (var i = 0; i < 400 && bobs.read(ztFamilyLoadingProvider); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(bobs.read(ztFamilyCirclesProvider).value, hasLength(1));
+
+    bobs.read(vaultControllerProvider.notifier).lock();
+    expect(await bobs.read(ztFamilyCirclesProvider.future), isEmpty);
+    await bobs
+        .read(vaultControllerProvider.notifier)
+        .unlock(Uint8List.fromList(List.filled(32, 2)));
+    // Whenever it says it is done, the circle is there.
+    for (var i = 0; i < 400; i++) {
+      if (!bobs.read(ztFamilyLoadingProvider)) {
+        expect(bobs.read(ztFamilyCirclesProvider).value, hasLength(1));
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    expect(bobs.read(ztFamilyLoadingProvider), isFalse);
+
+    // A write reads them again without saying "loading": the list stands.
+    final reads = <bool>[];
+    bobs.listen(ztFamilyLoadingProvider, (_, now) => reads.add(now));
+    await bobs
+        .read(ztFamilyPublisherProvider)
+        .publish(const ZtFamilyPublication(app: 'tasks', want: _groceries));
+    await bobs.read(ztFamilyCirclesProvider.future);
+    expect(reads, isNot(contains(true)));
+  });
 }
