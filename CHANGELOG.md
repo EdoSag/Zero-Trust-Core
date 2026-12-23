@@ -4,6 +4,34 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## Unreleased (release D)
+
+- **Pick for the keyboard** (`packages/zt_keyboard_pick`, new). The
+  Android side of `bz.zerotrust.action.PICK_TEXT` (ZT Keyboard's "Insert
+  from ZT apps" key and its card and code chips, ZT Browser's "Fill card",
+  ZT Time linking an entry) and the pick page, in place of the
+  `TextPick.kt` and pick page of ZT Calendar, Contacts, Meds, Notes, Tasks
+  and Wallet and ZT Authenticator's `CodePick.kt`. The app's MainActivity
+  calls `ZtKeyboardPick.onCreate(this)` from `onCreate`, where the asker is
+  checked; the Dart side has `ZtKeyboardPick.instance` (`request`,
+  `answer`), `ztTakeKeyboardPick` and `ZtPickPage` with the app's own
+  `ZtPickSection`s and `ZtPickEntry`s. What goes back is limited to what
+  the request asked for: the item only with `WANT_ITEM`, card details only
+  for a card request.
+- **One same-signer check** (`bz.zerotrust.core.ZtSameSigner`): `matches`,
+  `isSibling` (another app, not this one), `matchesUid` and
+  `trustedCaller` (from `onCreate`), all `checkSignatures`, false on any
+  error. The core's status provider, the app-status reader and "Sign in
+  once per phone" use it; their behaviour is unchanged.
+- **One list of the suite's intent names** (`ZtIntents`, in Java and Dart,
+  kept equal by a test): the actions `PICK_TEXT`, `OPEN_ITEM`,
+  `TRACK_TIME`, `RUN`, `READ_MEDICAL_ID`, the two pick categories, the
+  extras and the ZT Assist meta-data. No name changed.
+- Upgrade: nothing until an app moves. An app that moves adds
+  `zt_keyboard_pick` (same commit as its core pin), calls
+  `ZtKeyboardPick.onCreate(this)` and `isPick` where it called `TextPick`,
+  and drops `TextPick.kt` (or `CodePick.kt`) and its pick channel.
+
 ## 1.5.0
 
 One Android build for every app: the reusable workflow and its shared steps.

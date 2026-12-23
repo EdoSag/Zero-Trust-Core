@@ -72,7 +72,7 @@ final class ZtStatus implements MethodChannel.MethodCallHandler {
             return missing();
         }
         final Map<String, Object> answer = new HashMap<>();
-        if (!ZtStatusProvider.sameSigner(context, packageName)) {
+        if (!ZtSameSigner.matches(context, packageName)) {
             answer.put("state", "other_signer");
             return answer;
         }
