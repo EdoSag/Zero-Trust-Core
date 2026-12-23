@@ -248,9 +248,11 @@ class ZtPickMany<T> extends StatelessWidget {
                 key: o.key,
                 label: Text(o.title),
                 selected: selected.contains(o.value),
-                onSelected: (on) =>
-                    onChanged(on ? {...selected, o.value} : {...selected}
-                      ..remove(o.value)),
+                onSelected: (on) => onChanged({
+                  for (final v in selected)
+                    if (v != o.value) v,
+                  if (on) o.value,
+                }),
               ),
           ],
         ),

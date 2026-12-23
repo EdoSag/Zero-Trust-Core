@@ -267,15 +267,21 @@ void main() {
       expect(find.byKey(const Key('zt-share-out-notice')), findsOneWidget);
 
       await tester.tap(find.text('Steps'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(selected, isEmpty);
       await tester.tap(find.byKey(const Key('zt-share-out')));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Select at least one metric'), findsOneWidget);
       expect(runs, 0);
 
       await tester.tap(find.text('Sleep'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<FilterChip>(find.ancestor(
+                  of: find.text('Sleep'), matching: find.byType(FilterChip)))
+              .selected,
+          isTrue);
       expect(selected, {'sleep'});
       await tester.tap(find.byKey(const Key('zt-share-out')));
       await tester.pump();
