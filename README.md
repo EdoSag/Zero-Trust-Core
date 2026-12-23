@@ -28,6 +28,7 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
 | `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes, the name dialog, handing one thing out of the app) and the family circles every app reads and writes (one publisher), English and Hebrew |
+| `packages/zt_qr_scan` | Flutter: the QR scan page eight apps repeated (a reader the app passes checks each code, the refused camera, an optional light) and reading a QR code out of a picked picture |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
 | `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), one calendar-file (.ics) reader (`IcsFile`) and the public holiday feeds, shared by ZT Calendar, Clock, Phone and Mail (see its README) |
 | `packages/zt_quick_add` | Pure Dart: one reader for a typed line (`parseQuickAdd`: "Lunch with Dana tomorrow at 1" into a title, day, time, length, repeat, place, priority and tags, English and Hebrew) for ZT Calendar and Tasks, and ZT Assist's day, time and length readers (see its README) |
@@ -667,6 +668,26 @@ again at once, offline too. `publish` saves only what changed, removes only
 this account's items (or what the app's `mayDelete` allows), and runs one at
 a time: asked while one runs, only the newest waiting one runs after it.
 
+#### QR scan page (`packages/zt_qr_scan`)
+
+One scan page for every app that reads a QR code with the camera (Assist,
+Authenticator, Calendar, Contacts, Fitness, Meds, Messages, Wallet). The
+app passes a reader; the page pops with the first code the reader takes and
+keeps scanning, with a message, on any other. A refused camera gets a
+message and a Try again button. A separate package, so only apps that scan
+ask for the camera.
+
+```dart
+final link = await ZtQrScanPage.open<String>(context, accept: (code) {
+  SpaceInviteLink.parse(code.text); // a FormatException keeps scanning
+  return code.text;
+});
+final text = await ztReadQrFromPicture(bytes); // a picture the app picked
+```
+
+See the package's README for the options and what an app changes when it
+moves.
+
 ### Reading another app's items (`packages/zt_suite_items`)
 
 Some apps show a sibling's items: ZT Phone and ZT Messages read ZT Contacts,
@@ -1227,6 +1248,7 @@ guards) and `fastKdf`. Import it only from `test/`.
 (cd packages/zt_quick_add && dart pub get && dart test)
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
+(cd packages/zt_qr_scan && flutter pub get && flutter test)
 (cd packages/zt_suite_items && flutter pub get && flutter test)
 (cd packages/zt_reminders && flutter pub get && flutter test)
 (cd packages/zt_keyboard_pick && flutter pub get && flutter test)

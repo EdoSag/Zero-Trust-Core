@@ -61,6 +61,20 @@ Upgrade notes list what an app must change.
 - Upgrade: nothing changes for apps that don't use the new parts. Apps
   moving to them drop their own copies (see the pull request).
 
+### QR scan page
+
+- **One QR scan page** (`packages/zt_qr_scan`), for the eight apps that
+  each had their own: `ZtQrScanPage<T>` / `ZtQrScanPage.open<T>` with a
+  reader the app passes (`accept`, null or a `FormatException` for a code it
+  can't use), QR codes only unless `formats` says otherwise, a message once
+  on a wrong code, a refused-camera state with Try again, a "no camera"
+  state on desktop and web instead of an error, and an optional light
+  button. `ztReadQrFromPicture` reads a QR code from a picked picture (ZT
+  Authenticator's and Wallet's reader). On qr_code_scanner_plus
+  `>=2.1.2 <2.2.0`, what every app already pins.
+- Upgrade: see "Moving an app" in the package's README (pubspec, the
+  camera lines in the Android manifest, `NSCameraUsageDescription` on iOS).
+
 ## 1.5.0
 
 One Android build for every app: the reusable workflow and its shared steps.
