@@ -7,7 +7,7 @@ import 'package:zt_qr_scan/zt_qr_scan.dart';
 
 import 'support.dart';
 
-/// A stand-in for an app's own reader: takes "zt:<id>" and returns the id.
+/// A stand-in for an app's own reader: takes `zt:<id>` and returns the id.
 String? readInvite(ZtScannedCode code) =>
     code.text.startsWith('zt:') ? code.text.substring(3) : null;
 
