@@ -32,7 +32,13 @@ Upgrade notes list what an app must change.
   `ZtKeyboardPick.onCreate(this)` and `isPick` where it called `TextPick`,
   and drops `TextPick.kt` (or `CodePick.kt`) and its pick channel.
 
-## Unreleased (Android build workflow)
+## 1.5.0
+
+One Android build for every app: the reusable workflow and its shared steps.
+No package code changed since 1.4.0, so an app's Dart and Android code need
+nothing; only its `android-apk.yml` moves. All 25 apps already call the
+workflow on Dev from Core commit `52ea3a0` and move to this release by
+changing that pin.
 
 - **One Android build for every app.** `.github/workflows/android-apk.yml`
   (`workflow_call`) does what each app's 250 to 320 line `android-apk.yml`
@@ -48,8 +54,9 @@ Upgrade notes list what an app must change.
   `app-<flavor>-release.apk` is found by itself.
 - **Room for each app's own steps** without leaving the shared workflow:
   `before-checks` (after `pub get`, e.g. fetching model files),
-  `after-tests` (Gradle unit tests, extra database checks, with the
-  throwaway Postgres), `after-apk` and `after-bundle` (check the built
+  `after-tests` (extra database checks, with the throwaway Postgres;
+  Gradle's wrapper does not exist yet here, so Gradle tasks go in
+  `after-apk`), `after-apk` and `after-bundle` (check the built
   files, or build more: a name appended to `$ZT_EXTRA_FILES` is kept as an
   artifact and attached to the release, like an Offline edition or a Wear
   OS APK), `analyze-args`, and `release-notes` (a paragraph added to the
@@ -57,7 +64,7 @@ Upgrade notes list what an app must change.
   now also returns the release's `tag`, for jobs that add more files to it
   afterwards (Browser and Doctor's Windows builds).
 - **The same steps one by one** in `.github/actions/` for apps with their
-  own job layout (Camera, Keyboard, Assist, Doctor, Weather): `write-env`,
+  own job layout (Keyboard): `write-env`,
   `signing-key`, `gradle-fetch`, `publish-release`.
 - Upgrade: replace the app's `android-apk.yml` with the short call in the
   workflow's header. Check names change from `apk` to `apk / apk` (and the
