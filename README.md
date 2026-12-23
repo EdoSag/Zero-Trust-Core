@@ -60,7 +60,7 @@ dependencies:
       path: packages/zero_trust_core
       # The full commit of a release tag (a tag can be moved, a commit
       # cannot). Keep the tag in the comment; see CHANGELOG.md.
-      ref: 0123456789abcdef0123456789abcdef01234567  # v1.4.0
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.5.0
 ```
 
 ```dart
@@ -961,6 +961,31 @@ signed with its own key. Questions ("what's on tomorrow") need no code in
 the app: ZT Assist reads its own read-only copy, once the user allows it
 per app.
 
+### Pick for the keyboard (`packages/zt_keyboard_pick`)
+
+ZT Keyboard's "Insert from ZT apps" key, its card and code chips, ZT
+Browser's "Fill card" and ZT Time linking an entry open another Zero-Trust
+app with `bz.zerotrust.action.PICK_TEXT`. The user unlocks that app as
+usual and taps what to hand over; only that text goes back. The package
+holds the Android side (who may ask, the request, the answer) and
+`ZtPickPage`, which each app fills with its own items. Android only.
+
+The app's main activity keeps its `PICK_TEXT` intent filter and calls
+`ZtKeyboardPick.onCreate(this)` from `onCreate`, after `super.onCreate`:
+Android names the asking app only for a screen started for a result, and
+only the screen's creation is sure to be that request. A pick that arrives
+later (`onNewIntent`) is ignored (`ZtKeyboardPick.isPick(intent)`). Once
+unlocked, `ztTakeKeyboardPick(context, (request) => ZtPickPage(...))` shows
+the page and answers with what was tapped. See the package's README.
+
+**One check, one list.** Every app trusts another only when it is signed
+with the same key: `bz.zerotrust.core.ZtSameSigner` (`matches`,
+`isSibling`, `matchesUid`, `trustedCaller`) is that check, for apps and the
+core's plugins, with `PackageManager.checkSignatures` and nothing looser.
+`ZtIntents` (Java `bz.zerotrust.core.ZtIntents`, Dart `ZtIntents`) lists the
+actions, categories, extras and meta-data names the apps use with each
+other; a name there is never changed.
+
 ### Attachments
 
 ```dart
@@ -1174,7 +1199,10 @@ its signing secrets. It writes `.env`, restores the release keystore (a pull
 request gets a throwaway key, never the real one), fetches Gradle with
 retries, runs the release checks, analyze and the tests, builds the APK and,
 on a release, publishes it with the Google Play bundle as a GitHub Release
-from a job of its own that alone may write. Apps with their own job layout
+from a job of its own that alone may write. Steps that only one app needs go
+in its hooks (`before-checks`, `after-tests`, `after-apk`, `after-bundle`,
+`release-notes`); Gradle tasks belong in `after-apk`, because Gradle's
+wrapper only exists after the first build. Apps with their own job layout
 use the same steps one by one from `.github/actions/`: `write-env`,
 `signing-key`, `gradle-fetch` and `publish-release`.
 
@@ -1201,6 +1229,7 @@ guards) and `fastKdf`. Import it only from `test/`.
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
 (cd packages/zt_suite_items && flutter pub get && flutter test)
 (cd packages/zt_reminders && flutter pub get && flutter test)
+(cd packages/zt_keyboard_pick && flutter pub get && flutter test)
 # Database: every migration plus the guard tests, on a plain Postgres 16
 (cd supabase && psql -v ON_ERROR_STOP=1 -f tests/00_supabase_stub.sql \
   $(for f in migrations/*.sql; do echo -f "$f"; done) -f tests/key_guard_test.sql \
