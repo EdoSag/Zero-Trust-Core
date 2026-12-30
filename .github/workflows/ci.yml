@@ -410,7 +410,8 @@ jobs:
             -f tests/account_overview_test.sql \
             -f tests/default_privileges_test.sql \
             -f tests/family_trip_shares_test.sql \
-            -f tests/meeting_polls_test.sql
+            -f tests/meeting_polls_test.sql \
+            -f tests/security_review_fixes_test.sql
 
   edge_functions:
     runs-on: ubuntu-latest
