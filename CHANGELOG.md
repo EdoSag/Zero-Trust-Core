@@ -19,10 +19,14 @@ needed.
 - **Shared spaces count against the creator's plan.** All the spaces an
   account created must fit its synced-data limits together, besides the
   50 MiB per space, so 100 spaces no longer give 100 times the plan.
+  Growth in one creator's spaces is serialized, so parallel writes can't
+  pass the total together.
 - **Booking pages can't be locked by one visitor.** Cancelled bookings no
   longer count toward a page's 10 an hour, and each visitor may make 3 an
   hour on a page (cancelled ones count). The visitor is a hash of their
-  address and the page, kept for an hour.
+  address and the page, kept for an hour in `zt_booking_visitors`, which
+  only the booking function can read or write; `zt_purge_booking_visitors`
+  clears it hourly where pg_cron is available.
 - **Leaving a space is safe when two members leave together.** Leaving,
   removing a member and the after-delete trigger take the space's lock
   first, so the space always keeps an admin, or is deleted when empty.

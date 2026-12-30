@@ -8,7 +8,8 @@
 --    give a free account 100 times its limit.
 -- 3. Booking pages: cancelled bookings no longer count toward a page's
 --    hourly limit, and each visitor has a limit of their own, so one
---    visitor can't lock a page for everyone else.
+--    visitor can't lock a page for everyone else. Visitor keys are kept
+--    for an hour in a table only the booking function can reach.
 -- 4. Members leaving a space lock the space first, so two members leaving
 --    at the same time can't leave it with no admin or no members.
 -- 5. Email change: each code guess is counted in one statement before the
@@ -127,6 +128,7 @@ declare
   v_lim   record;
   v_total_bytes bigint;
   v_total_count bigint;
+  v_creator uuid;
 begin
   if tg_op = 'DELETE' then
     update public.zt_spaces
@@ -138,6 +140,15 @@ begin
   v_bytes := coalesce(octet_length(new.data_blob), 0)
            - case when tg_op = 'UPDATE' then coalesce(octet_length(old.data_blob), 0) else 0 end;
   v_count := case when tg_op = 'INSERT' then 1 else 0 end;
+  -- Growth in any of one creator's spaces waits for growth in the others,
+  -- so the total below sees what they added. Taken before the space's row
+  -- lock, in the same order everywhere.
+  if (v_bytes > 0 or v_count > 0) and not new.deleted then
+    select created_by into v_creator from public.zt_spaces where id = new.space_id;
+    if v_creator is not null then
+      perform pg_advisory_xact_lock(hashtextextended('zt_space_usage:' || v_creator::text, 0));
+    end if;
+  end if;
   update public.zt_spaces
      set item_bytes = greatest(item_bytes + v_bytes, 0),
          item_count = item_count + v_count
@@ -182,9 +193,23 @@ create index if not exists zt_spaces_created_by on public.zt_spaces (created_by)
 
 -- 3. Booking pages ----------------------------------------------------------------
 
--- A short-lived key for the visitor (a hash of their address and the page),
--- so one visitor's bookings can be counted. Cleared after an hour.
-alter table public.zt_bookings add column if not exists visitor_hash bytea;
+-- Each booking's visitor, as a hash of their address and the page, kept
+-- for an hour so one visitor's bookings can be counted. A table of its own
+-- that only the booking function reads and writes: page owners can't read
+-- or change it, and nothing in it outlives the hour (see the purge below).
+create table if not exists public.zt_booking_visitors (
+  page_id    text        not null references public.zt_booking_pages(id) on delete cascade,
+  visitor    bytea       not null check (octet_length(visitor) = 32),
+  created_at timestamptz not null default now()
+);
+create index if not exists zt_booking_visitors_page
+  on public.zt_booking_visitors (page_id, visitor, created_at);
+create index if not exists zt_booking_visitors_created
+  on public.zt_booking_visitors (created_at);
+alter table public.zt_booking_visitors enable row level security;
+-- No policies: only zt_book_slot and the purge (both as the owner) use it.
+revoke all on table public.zt_booking_visitors from public, anon, authenticated;
+
 create index if not exists zt_bookings_page_created on public.zt_bookings (page_id, created_at);
 
 -- As before, except for the limits: a page takes 10 open bookings an hour
@@ -222,33 +247,58 @@ begin
   end if;
   -- One booking at a time per owner, so two visitors can't take the same slot.
   perform pg_advisory_xact_lock(hashtextextended('zt_booking:' || v_page.owner::text, 0));
-  update public.zt_bookings set visitor_hash = null
-   where page_id = p_page and visitor_hash is not null
-     and created_at <= now() - interval '1 hour';
+  delete from public.zt_booking_visitors where created_at <= now() - interval '1 hour';
   if (select count(*) from public.zt_bookings
        where page_id = p_page and created_at > now() - interval '1 hour'
          and status in ('new', 'added')) >= 10
      or (select count(*) from public.zt_bookings
           where owner = v_page.owner and status = 'new') >= 30
      or (v_visitor is not null
-         and (select count(*) from public.zt_bookings
-               where page_id = p_page and visitor_hash = v_visitor
+         and (select count(*) from public.zt_booking_visitors
+               where page_id = p_page and visitor = v_visitor
                  and created_at > now() - interval '1 hour') >= 3) then
     raise exception using errcode = 'P0001', message = 'zt_booking_try_later';
   end if;
   if not exists (select 1 from public.zt_booking_free_slots(v_page) s where s = p_start) then
     raise exception using errcode = 'P0001', message = 'zt_booking_slot_taken';
   end if;
-  insert into public.zt_bookings (page_id, owner, starts_at, ends_at, sealed, cancel_hash, visitor_hash)
+  insert into public.zt_bookings (page_id, owner, starts_at, ends_at, sealed, cancel_hash)
   values (p_page, v_page.owner, p_start, p_start + make_interval(mins => v_page.duration_min),
-          p_sealed, sha256(convert_to(v_token, 'UTF8')), v_visitor)
+          p_sealed, sha256(convert_to(v_token, 'UTF8')))
   returning id into v_id;
+  if v_visitor is not null then
+    insert into public.zt_booking_visitors (page_id, visitor) values (p_page, v_visitor);
+  end if;
   return json_build_object('id', v_id, 'cancelToken', v_token, 'start', p_start,
     'end', p_start + make_interval(mins => v_page.duration_min));
 end;
 $$;
 revoke all on function public.zt_book_slot(text, timestamptz, text) from public;
 grant execute on function public.zt_book_slot(text, timestamptz, text) to anon, authenticated;
+
+-- Visitor keys older than an hour are removed every hour, whether or not
+-- the page gets another booking.
+create or replace function public.zt_purge_booking_visitors()
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare
+  v_count bigint;
+begin
+  delete from public.zt_booking_visitors where created_at <= now() - interval '1 hour';
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+revoke execute on function public.zt_purge_booking_visitors() from public, anon, authenticated;
+
+do $outer$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    perform cron.schedule('zt-purge-booking-visitors', '17 * * * *',
+                          'select public.zt_purge_booking_visitors()');
+  end if;
+end;
+$outer$;
 
 -- 4. Members leaving a space ------------------------------------------------------
 

@@ -155,7 +155,22 @@ select pg_temp.expect_error(
 select set_config('request.headers', '', false);
 reset role;
 
--- Visitor keys are cleared after an hour.
+-- Visitor keys: nobody but the booking function can read them, and they
+-- go after an hour.
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000f0003');
+select pg_temp.expect_error('select * from public.zt_booking_visitors', 'the owner reads visitor keys', null);
+select pg_temp.expect_error('select public.zt_purge_booking_visitors()', 'signed-in accounts purge', null);
+reset role;
+set role anon;
+select pg_temp.expect_error('select * from public.zt_booking_visitors', 'anon reads visitor keys', null);
+reset role;
+select pg_temp.check((select count(*) from public.zt_booking_visitors
+                       where page_id = 'page-reviewreviewrevi') = 23, 'one key per booking');
+update public.zt_booking_visitors set created_at = created_at - interval '2 hours'
+ where page_id = 'page-reviewreviewrevi' and visitor <> sha256(convert_to('zt_booking_visitor:page-reviewreviewrevi:192.0.2.50', 'UTF8'));
+select pg_temp.check(public.zt_purge_booking_visitors() = 22, 'the purge removes keys older than an hour');
+select pg_temp.check((select count(*) from public.zt_booking_visitors) = 1, 'the newer key stays');
 update public.zt_bookings set created_at = created_at - interval '2 hours'
  where page_id = 'page-reviewreviewrevi';
 set role anon;
@@ -164,9 +179,6 @@ select pg_temp.check(public.zt_book_slot('page-reviewreviewrevi', (select s from
   'the same visitor can book again an hour later');
 select set_config('request.headers', '', false);
 reset role;
-select pg_temp.check((select count(*) from public.zt_bookings
-                       where page_id = 'page-reviewreviewrevi' and visitor_hash is not null
-                         and created_at <= now() - interval '1 hour') = 0, 'old visitor keys cleared');
 
 -- 5. Email change: each guess is counted before the code is compared -----------
 
