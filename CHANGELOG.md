@@ -6,6 +6,34 @@ Upgrade notes list what an app must change.
 
 ## Unreleased (release D)
 
+### Database fixes from the Dec 30 security review
+
+Migration `20261230090000_security_review_fixes`, additive. No app change
+needed.
+
+- **Storage limits can't be bypassed.** `vault_items` gets length limits on
+  `item_id` (200), `device_id` (100) and `signature` (80 bytes), and
+  `zt_space_items` on `device_id`. New tombstones are still taken when an
+  account is full, but only up to twice its item limit (a space: 200,000).
+  The checks are `NOT VALID`, so stored rows are left as they are.
+- **Shared spaces count against the creator's plan.** All the spaces an
+  account created must fit its synced-data limits together, besides the
+  50 MiB per space, so 100 spaces no longer give 100 times the plan.
+  Growth in one creator's spaces is serialized, so parallel writes can't
+  pass the total together.
+- **Booking pages can't be locked by one visitor.** Cancelled bookings no
+  longer count toward a page's 10 an hour, and each visitor may make 3 an
+  hour on a page (cancelled ones count). The visitor is a hash of their
+  address and the page, kept for an hour in `zt_booking_visitors`, which
+  only the booking function can read or write; `zt_purge_booking_visitors`
+  clears it hourly where pg_cron is available.
+- **Leaving a space is safe when two members leave together.** Leaving,
+  removing a member and the after-delete trigger take the space's lock
+  first, so the space always keeps an admin, or is deleted when empty.
+- **Email change counts every guess.** `change-email` uses up a try with
+  `zt_email_change_try` (service role only) before comparing the code, so
+  parallel guesses can't get past the 5 tries.
+
 ### Pick for the keyboard and the same-signer check
 
 - **Pick for the keyboard** (`packages/zt_keyboard_pick`, new). The

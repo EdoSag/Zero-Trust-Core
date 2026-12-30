@@ -109,15 +109,15 @@ Deno.serve(withSessionCors(async (req) => {
 
   if (body.action === "finish") {
     if (!isCode(body.code) || !isAuthSecret(body.auth_secret)) return text(400, "Bad request");
-    const { data: row, error: readError } = await admin.from("zt_email_changes")
-      .select("new_email, code_hash, expires_at, attempts").eq("user_id", user.id).maybeSingle();
+    // Uses up one of the MAX_ATTEMPTS tries before the code is compared, in
+    // one statement, so guesses sent in parallel can't skip the count.
+    const { data: rows, error: readError } = await admin.rpc("zt_email_change_try", {
+      p_user_id: user.id,
+    });
     if (readError) return text(500, "Try again");
-    if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= MAX_ATTEMPTS) {
-      return text(410, "The code expired. Ask for a new one");
-    }
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!row) return text(410, "The code expired. Ask for a new one");
     if (row.code_hash !== await codeHash(user.id, body.code)) {
-      await admin.from("zt_email_changes").update({ attempts: row.attempts + 1 })
-        .eq("user_id", user.id);
       return text(400, "Wrong code");
     }
     const oldEmail = user.email;
