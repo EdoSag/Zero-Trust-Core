@@ -61,7 +61,7 @@ dependencies:
       path: packages/zero_trust_core
       # The full commit of a release tag (a tag can be moved, a commit
       # cannot). Keep the tag in the comment; see CHANGELOG.md.
-      ref: 0123456789abcdef0123456789abcdef01234567  # v1.5.0
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.6.0
 ```
 
 ```dart
