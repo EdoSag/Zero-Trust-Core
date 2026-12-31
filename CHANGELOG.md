@@ -8,8 +8,9 @@ Upgrade notes list what an app must change.
 
 ### A backup of ZT Browser's safety list in the database
 
-Migration `20261231120000_safety_list_backup`, additive. No app change
-needed: only ZT Browser's daily "Safety list" job uses it.
+Migrations `20261231120000_safety_list_backup` and
+`20261231123000_safety_list_backup_run_marker`, additive. No app change
+needed: only ZT Browser's daily "Safety list" job uses them.
 
 - **Every site name the phishing and malware list is built from is kept.**
   `zt_safety_hosts` holds one row per name with the first and last day a
@@ -19,8 +20,11 @@ needed: only ZT Browser's daily "Safety list" job uses it.
 - **A lost source no longer loses the list.** `zt_safety_record` takes a
   day's names and refuses a list that is empty or less than half as long
   as the previous good one; `zt_safety_latest` gives the names of the
-  latest good day for the job to build from. `zt_safety_seed` loads a
+  latest good run for the job to build from. `zt_safety_seed` loads a
   source's archive once.
+- **Two runs on one day don't blur the list.** Each name carries the run
+  that last listed it, so after a run by hand and the daily one the latest
+  list is the second run's, not both together.
 - **One role, four functions.** The job signs in as `zt_safety_writer`,
   which holds no grant on any table and may only call these functions and
   `zt_safety_source_failed`. The API roles reach neither the tables nor

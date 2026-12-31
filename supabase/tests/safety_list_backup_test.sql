@@ -48,6 +48,26 @@ begin
   r := public.zt_safety_record('phishing', 'phishing.database',
     array['a.example', 'b.example', 'c.example', 'e.example']);
   assert (r->>'added')::int = 0 and (r->>'dropped')::int = 0, 'same list again: ' || r::text;
+
+  -- A second good run on the same day replaces the day's list: a name the
+  -- source dropped between the two is not handed back, and is counted as
+  -- dropped once.
+  r := public.zt_safety_record('phishing', 'phishing.database',
+    array['a.example', 'b.example', 'c.example', 'g.example']);
+  assert (r->>'added')::int = 1 and (r->>'dropped')::int = 1, 'second run of the day: ' || r::text;
+  assert (select array_agg(h order by h) from public.zt_safety_latest('phishing') h)
+    = array['a.example', 'b.example', 'c.example', 'g.example'],
+    'latest is the latest run, not the whole day';
+  assert (select last_seen from public.zt_safety_hosts where host = 'e.example') = today,
+    'a name dropped within the day keeps the day it was listed';
+  r := public.zt_safety_record('phishing', 'phishing.database',
+    array['a.example', 'b.example', 'c.example', 'e.example']);
+  assert (r->>'added')::int = 0 and (r->>'dropped')::int = 1, 'third run of the day: ' || r::text;
+  r := public.zt_safety_record('phishing', 'phishing.database',
+    array['a.example', 'b.example', 'c.example', 'e.example']);
+  assert (r->>'dropped')::int = 0, 'nothing is counted as dropped twice: ' || r::text;
+  assert (select array_agg(h order by h) from public.zt_safety_latest('phishing') h)
+    = array['a.example', 'b.example', 'c.example', 'e.example'], 'back to the earlier list';
 end $$;
 
 -- A list less than half as long is refused and changes no name.
@@ -77,7 +97,9 @@ begin
   assert (r->>'ok')::boolean and (r->>'dropped')::int = 2, 'short list forced: ' || r::text;
   assert (select count(*) from public.zt_safety_hosts where kind = 'malware') = 3,
     'names that left are kept';
-  assert (select count(*) from public.zt_safety_hosts where kind = 'phishing') = 5,
+  assert (select array_agg(h) from public.zt_safety_latest('malware') h) = array['m1.example'],
+    'the latest malware list is the short one';
+  assert (select count(*) from public.zt_safety_hosts where kind = 'phishing') = 6,
     'the other kind is untouched';
 
   perform public.zt_safety_source_failed('phishing', 'phishing.database', 'HTTP 404');
@@ -97,6 +119,8 @@ begin
   assert n = 2, 'two archive names were new, got ' || n;
   assert (select last_seen from public.zt_safety_hosts where host = 'old.example') is null,
     'archive names have no last day';
+  assert (select last_run from public.zt_safety_hosts where host = 'old.example') is null,
+    'nor a run';
   assert (select count(*) from public.zt_safety_latest('phishing')) = 4,
     'archive names are not in the latest list';
   assert (select last_seen from public.zt_safety_hosts where host = 'a.example') is not null,
