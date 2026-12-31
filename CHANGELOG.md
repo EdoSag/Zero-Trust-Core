@@ -6,6 +6,33 @@ Upgrade notes list what an app must change.
 
 ## Unreleased (release D)
 
+### A backup of ZT Browser's safety list in the database
+
+Migrations `20261231120000_safety_list_backup` and
+`20261231123000_safety_list_backup_run_marker`, additive. No app change
+needed: only ZT Browser's daily "Safety list" job uses them.
+
+- **Every site name the phishing and malware list is built from is kept.**
+  `zt_safety_hosts` holds one row per name with the first and last day a
+  source listed it; a name that leaves the source stays. `zt_safety_runs`
+  logs each run of the job. Only public site names are stored, nothing
+  about who visits what.
+- **A lost source no longer loses the list.** `zt_safety_record` takes a
+  day's names and refuses a list that is empty or less than half as long
+  as the previous good one; `zt_safety_latest` gives the names of the
+  latest good run for the job to build from. `zt_safety_seed` loads a
+  source's archive once.
+- **Two runs on one day don't blur the list.** Each name carries the run
+  that last listed it, so after a run by hand and the daily one the latest
+  list is the second run's, not both together.
+- **One role, four functions.** The job signs in as `zt_safety_writer`,
+  which holds no grant on any table and may only call these functions and
+  `zt_safety_source_failed`. The API roles reach neither the tables nor
+  the functions. The role cannot sign in until the project owner sets its
+  password by hand (`alter role zt_safety_writer login password '...'`).
+- The phishing names come from Phishing.Database (MIT); its copyright
+  notice is in the migration and on the table's comment.
+
 ### Database fixes from the Dec 30 security review
 
 Migration `20261230090000_security_review_fixes`, additive. No app change
