@@ -18,6 +18,7 @@ sha256_for() {
     3.9.2) echo "92f4d05a91b3a89b6d68720cd16c46c1a455c23f4a5c2e447259ed84c168bb2f" ;;
     # Same file as 3.9.2: that release changed only the Dart side.
     3.9.3) echo "92f4d05a91b3a89b6d68720cd16c46c1a455c23f4a5c2e447259ed84c168bb2f" ;;
+    3.9.5) echo "62cb2569ef014d82a0803c8c066751e1df4cee0301f4e986e6edd79adade9eba" ;;
     *) echo "" ;;
   esac
 }

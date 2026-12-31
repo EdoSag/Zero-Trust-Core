@@ -43,6 +43,7 @@ export 'src/platform/zt_alarms.dart';
 export 'src/platform/zt_app_status.dart';
 export 'src/platform/zt_background.dart';
 export 'src/platform/zt_capabilities.dart';
+export 'src/platform/zt_intents.dart';
 export 'src/platform/zt_database.dart' show LocalStoreInUse;
 export 'src/platform/zt_join_links.dart';
 export 'src/platform/zt_jobs.dart';

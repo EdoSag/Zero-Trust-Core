@@ -4,6 +4,112 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
+## 1.6.0
+
+Release D: shared pieces that replace each app's own copies, and the
+database fixes from the Dec 30 security review. Three packages are new or
+changed: `zt_keyboard_pick` (new), `zt_qr_scan` (new) and `zt_sharing_ui`
+0.2.0. All 19 apps that use them were moved on Dev from Core commit
+`f96b1b0` and move to this release by changing that pin. The other apps
+only change the pin.
+
+### Database fixes from the Dec 30 security review
+
+Migration `20261230090000_security_review_fixes`, additive. No app change
+needed.
+
+- **Storage limits can't be bypassed.** `vault_items` gets length limits on
+  `item_id` (200), `device_id` (100) and `signature` (80 bytes), and
+  `zt_space_items` on `device_id`. New tombstones are still taken when an
+  account is full, but only up to twice its item limit (a space: 200,000).
+  The checks are `NOT VALID`, so stored rows are left as they are.
+- **Shared spaces count against the creator's plan.** All the spaces an
+  account created must fit its synced-data limits together, besides the
+  50 MiB per space, so 100 spaces no longer give 100 times the plan.
+  Growth in one creator's spaces is serialized, so parallel writes can't
+  pass the total together.
+- **Booking pages can't be locked by one visitor.** Cancelled bookings no
+  longer count toward a page's 10 an hour, and each visitor may make 3 an
+  hour on a page (cancelled ones count). The visitor is a hash of their
+  address and the page, kept for an hour in `zt_booking_visitors`, which
+  only the booking function can read or write; `zt_purge_booking_visitors`
+  clears it hourly where pg_cron is available.
+- **Leaving a space is safe when two members leave together.** Leaving,
+  removing a member and the after-delete trigger take the space's lock
+  first, so the space always keeps an admin, or is deleted when empty.
+- **Email change counts every guess.** `change-email` uses up a try with
+  `zt_email_change_try` (service role only) before comparing the code, so
+  parallel guesses can't get past the 5 tries.
+
+### Pick for the keyboard and the same-signer check
+
+- **Pick for the keyboard** (`packages/zt_keyboard_pick`, new). The
+  Android side of `bz.zerotrust.action.PICK_TEXT` (ZT Keyboard's "Insert
+  from ZT apps" key and its card and code chips, ZT Browser's "Fill card",
+  ZT Time linking an entry) and the pick page, in place of the
+  `TextPick.kt` and pick page of ZT Calendar, Contacts, Meds, Notes, Tasks
+  and Wallet and ZT Authenticator's `CodePick.kt`. The app's MainActivity
+  calls `ZtKeyboardPick.onCreate(this)` from `onCreate`, where the asker is
+  checked; the Dart side has `ZtKeyboardPick.instance` (`request`,
+  `answer`), `ztTakeKeyboardPick` and `ZtPickPage` with the app's own
+  `ZtPickSection`s and `ZtPickEntry`s. What goes back is limited to what
+  the request asked for: the item only with `WANT_ITEM`, card details only
+  for a card request.
+- **One same-signer check** (`bz.zerotrust.core.ZtSameSigner`): `matches`,
+  `isSibling` (another app, not this one), `matchesUid` and
+  `trustedCaller` (from `onCreate`), all `checkSignatures`, false on any
+  error. The core's status provider, the app-status reader and "Sign in
+  once per phone" use it; their behaviour is unchanged.
+- **One list of the suite's intent names** (`ZtIntents`, in Java and Dart,
+  kept equal by a test): the actions `PICK_TEXT`, `OPEN_ITEM`,
+  `TRACK_TIME`, `RUN`, `READ_MEDICAL_ID`, the two pick categories, the
+  extras and the ZT Assist meta-data. No name changed.
+- Upgrade: nothing until an app moves. An app that moves adds
+  `zt_keyboard_pick` (same commit as its core pin), calls
+  `ZtKeyboardPick.onCreate(this)` and `isPick` where it called `TextPick`,
+  and drops `TextPick.kt` (or `CodePick.kt`) and its pick channel.
+
+### Sharing screens and family circles (`zt_sharing_ui` 0.2.0)
+
+- **Room for an app's own parts on the shared screens.** `ZtSpacePage`
+  takes `settings` (the app's own rows), `note`, `onChanged` (after every
+  role change, removal, person let in or turned down, and leaving) and
+  `onLeft` (the app's clean-up once left or deleted). `ZtInvitePage`,
+  `ztConfirmJoin` and `ZtJoinRequestCards` take `onChanged`.
+  `ZtJoinSpacePage` takes `scan` (the app's QR scanner), `readName` and
+  `saveName` (where the name lives, default `ztSharingNameProvider`) and
+  `onJoined`. Members are listed owners first, then by name.
+- **An app's own words.** `ZtSharingStrings.from(base)` and
+  `ZtSharingStringsScope` let an app keep its wording ("Admin",
+  "Caregiver") for any of the sharing strings.
+- **One name dialog**, `ztAskName` / `ZtNameDialog`, for naming a shared
+  list, album, address book or team; `ztAskSharingName` uses it.
+- **`ZtShareOutPage`**, with `ZtPickOne` and `ZtPickMany`, for handing one
+  thing out of the app after a single press (Medical ID, a report).
+- **Family circles:** `ztFamilyCirclesProvider` (`ZtFamilyCircle`: name,
+  owner or not, members, items), `ztFamilyLoadingProvider`,
+  `ztFamilyRevisionProvider`, and `ztFamilyPublisherProvider` with `save`,
+  `delete`, `read` and `publish(ZtFamilyPublication)`; `ztFamilyDiff`,
+  `ztFamilyWrittenBy` and `ztFamilyCircleName` for tests. Empty and
+  write-free while locked; refreshed after every write; one publication at
+  a time.
+- Upgrade: nothing changes for apps that don't use the new parts. Apps
+  moving to them drop their own copies (see the pull request).
+
+### QR scan page
+
+- **One QR scan page** (`packages/zt_qr_scan`), for the eight apps that
+  each had their own: `ZtQrScanPage<T>` / `ZtQrScanPage.open<T>` with a
+  reader the app passes (`accept`, null or a `FormatException` for a code it
+  can't use), QR codes only unless `formats` says otherwise, a message once
+  on a wrong code, a refused-camera state with Try again, a "no camera"
+  state on desktop and web instead of an error, and an optional light
+  button. `ztReadQrFromPicture` reads a QR code from a picked picture (ZT
+  Authenticator's and Wallet's reader). On qr_code_scanner_plus
+  `>=2.1.2 <2.2.0`, what every app already pins.
+- Upgrade: see "Moving an app" in the package's README (pubspec, the
+  camera lines in the Android manifest, `NSCameraUsageDescription` on iOS).
+
 ## 1.5.0
 
 One Android build for every app: the reusable workflow and its shared steps.

@@ -3,19 +3,37 @@ import 'package:flutter/widgets.dart';
 /// The sharing screens' text in English and Hebrew (the suite's languages),
 /// picked from the app's current locale. [title] placeholders are what is
 /// shared (a notebook, a list, a calendar), so no wording is app-specific.
+///
+/// An app that had its own words for some of these (ZT Calendar's "Admin",
+/// ZT Meds' "Caregiver") keeps them: it extends this class with
+/// [ZtSharingStrings.from], overrides those getters with its own
+/// localizations, and puts a [ZtSharingStringsScope] above its routes.
 class ZtSharingStrings {
   const ZtSharingStrings._(this._he);
+
+  /// For an app's own wording: [base] is the default for the locale, as
+  /// [ZtSharingStringsScope.strings] gets it; override what differs.
+  ZtSharingStrings.from(ZtSharingStrings base) : _he = base._he;
 
   static const en = ZtSharingStrings._(false);
   static const he = ZtSharingStrings._(true);
 
   final bool _he;
 
+  /// Whether these are the Hebrew strings.
+  bool get isHebrew => _he;
+
   static ZtSharingStrings forLocale(Locale? locale) =>
       switch (locale?.languageCode) { 'he' || 'iw' => he, _ => en };
 
-  static ZtSharingStrings of(BuildContext context) =>
-      forLocale(Localizations.maybeLocaleOf(context));
+  /// The strings for [context]'s locale, with the app's own wording when a
+  /// [ZtSharingStringsScope] is above it.
+  static ZtSharingStrings of(BuildContext context) {
+    final base = forLocale(Localizations.maybeLocaleOf(context));
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<ZtSharingStringsScope>();
+    return scope == null ? base : scope.strings(context, base);
+  }
 
   String _q(String title) => _he ? '״$title״' : '“$title”';
 
@@ -146,4 +164,25 @@ class ZtSharingStrings {
   String sharedWith(String names) =>
       _he ? 'משותף עם $names' : 'Shared with $names';
   String get peopleAndSharing => _he ? 'אנשים ושיתוף' : 'People and sharing';
+  String get name => _he ? 'שם' : 'Name';
+  String get save => _he ? 'שמירה' : 'Save';
+  String get shareFailed =>
+      _he ? 'השיתוף לא הצליח. נסו שוב.' : "Couldn't share. Try again.";
+}
+
+/// Gives the sharing screens below it the app's own wording (see
+/// [ZtSharingStrings.from]). Put it where dialogs and pushed pages see it
+/// too: in `MaterialApp.builder` (or the app frame's builder).
+class ZtSharingStringsScope extends InheritedWidget {
+  const ZtSharingStringsScope(
+      {super.key, required this.strings, required super.child});
+
+  /// The app's strings for [context], from [base], the default for its
+  /// locale. Return [base] itself to keep the default wording.
+  final ZtSharingStrings Function(BuildContext context, ZtSharingStrings base)
+      strings;
+
+  @override
+  bool updateShouldNotify(ZtSharingStringsScope oldWidget) =>
+      strings != oldWidget.strings;
 }

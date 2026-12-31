@@ -27,7 +27,8 @@ is forgotten. What this does and doesn't protect against:
 | `packages/zt_assist` | Flutter plugin: ask ZT Assist, the private AI on the same phone, to summarize, rewrite, proofread, translate or title a text |
 | `packages/zt_actions` | Flutter plugin: ZT Assist hands an action ("add a task", "log a dose") to the app that owns the data, which saves it after the user's tap |
 | `packages/zero_trust_core` | Flutter: account service (sign-up, sign-in with legacy upgrade, change password, recovery, delete account), vault lock with auto-lock, shared theme |
-| `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes), English and Hebrew |
+| `packages/zt_sharing_ui` | Flutter: the sharing screens every app uses (space members, invite with QR, join, compare codes, the name dialog, handing one thing out of the app) and the family circles every app reads and writes (one publisher), English and Hebrew |
+| `packages/zt_qr_scan` | Flutter: the QR scan page eight apps repeated (a reader the app passes checks each code, the refused camera, an optional light) and reading a QR code out of a picked picture |
 | `packages/zt_suite_items` | Flutter: reading another Zero-Trust app's items from the same account (its key, a read-only sync backend, a live encrypted copy, and typed readers for tasks, notes, contacts, events and camera media) |
 | `packages/zt_recurrence` | Pure Dart: repeating-event rules (`RecurrenceRule`, the RRULE subset calendars use), one calendar-file (.ics) reader (`IcsFile`) and the public holiday feeds, shared by ZT Calendar, Clock, Phone and Mail (see its README) |
 | `packages/zt_quick_add` | Pure Dart: one reader for a typed line (`parseQuickAdd`: "Lunch with Dana tomorrow at 1" into a title, day, time, length, repeat, place, priority and tags, English and Hebrew) for ZT Calendar and Tasks, and ZT Assist's day, time and length readers (see its README) |
@@ -60,7 +61,7 @@ dependencies:
       path: packages/zero_trust_core
       # The full commit of a release tag (a tag can be moved, a commit
       # cannot). Keep the tag in the comment; see CHANGELOG.md.
-      ref: 0123456789abcdef0123456789abcdef01234567  # v1.5.0
+      ref: 0123456789abcdef0123456789abcdef01234567  # v1.6.0
 ```
 
 ```dart
@@ -608,14 +609,84 @@ ZtJoinSpacePage.open(context, initialLink: link);   // from a pasted/opened link
 ZtJoinRequestCards(titleOf: (spaceId) => ...);      // on the home screen
 ```
 
-`ZtSpacePage` lists members (owners can make owner, make member, remove),
-people waiting to join, Invite, Leave and Delete for everyone; a person who
-answered but isn't let in yet sees the code to compare. `ZtInvitePage` makes a
-one-person invite (optionally as owner) with a QR code, Copy and Send.
-`ZtJoinSpacePage` refuses links for another app. The name others see is
-remembered in the account's own store (`ztSharingNameProvider`). Text comes
-from `ZtSharingStrings` (English and Hebrew, by the app's locale); the app's
-name comes from `ZtAppConfig.displayName`.
+`ZtSpacePage` lists members (owners first; owners can make owner, make
+member, remove), people waiting to join, Invite, Leave and Delete for
+everyone; a person who answered but isn't let in yet sees the code to
+compare. `ZtInvitePage` makes a one-person invite (optionally as owner, once,
+for 7 days) with a QR code, Copy and Send. `ZtJoinSpacePage` refuses links for
+another app. The name others see is remembered in the account's own store
+(`ztSharingNameProvider`). Text comes from `ZtSharingStrings` (English and
+Hebrew, by the app's locale); the app's name comes from
+`ZtAppConfig.displayName`.
+
+What an app adds of its own (ZT Calendar, ZT Meds):
+
+```dart
+ZtSpacePage.open(context,
+    spaceId: id, title: name,
+    settings: (context, entry) => [/* own colour, busy times, rename */],
+    note: l.sharedPrivacyNote,
+    onChanged: () => ref.read(sharedRevisionProvider.notifier).bump(),
+    onLeft: ({required deleted}) => forgetMyChoice(id));
+ZtJoinSpacePage.open(context,
+    scan: (context) => scanInviteQr(context),          // the app's scanner
+    readName: (ref) async => (await ref.read(meProvider.future)).name,
+    saveName: (ref, name) => saveMyName(ref, name),
+    onJoined: (_) => bump());
+```
+
+An app keeps its own words for some strings ("Admin", "Caregiver") by
+extending `ZtSharingStrings` with `ZtSharingStrings.from(base)` and putting
+`ZtSharingStringsScope(strings: (context, base) => MyWords(context.l10n, base))`
+in `MaterialApp.builder`, so dialogs see it too.
+
+`ztAskName(context, title:, label:, hint:, action:, maxLength:)` asks for a
+name (a shared list's, album's, book's or team's): trimmed, never empty, null
+when cancelled. `ztAskSharingName` uses it for the name the others see.
+
+`ZtShareOutPage` hands one thing out of the app (ZT Meds' Medical ID for ZT
+Phone, ZT Fitness' report): the app's choices (`ZtPickOne`, `ZtPickMany`), a
+notice of what leaves and how, and one button that runs one press at a time;
+nothing leaves before it, going back shares nothing.
+
+Family circles (S-10), for every app that keeps items in ZT Family's
+circle:
+
+```dart
+ref.watch(ztFamilyCirclesProvider);      // open circles: name, members, items
+ref.watch(ztFamilyLoadingProvider);      // until they are read
+final publisher = ref.read(ztFamilyPublisherProvider);
+await publisher.save(circleId, ZtFamilySpace.itemId('calendar', 'event', id), json);
+await publisher.publish(ZtFamilyPublication(
+    app: 'tasks', want: (circle) => itemsFor(circle.spaceId, circle.myUserId)));
+```
+
+Locked, the circles are empty (without opening the family spaces) and
+nothing is written; a run stops before its next write when the vault locks.
+Every write here bumps `ztFamilyRevisionProvider`, so the circles are read
+again at once, offline too. `publish` saves only what changed, removes only
+this account's items (or what the app's `mayDelete` allows), and runs one at
+a time: asked while one runs, only the newest waiting one runs after it.
+
+#### QR scan page (`packages/zt_qr_scan`)
+
+One scan page for every app that reads a QR code with the camera (Assist,
+Authenticator, Calendar, Contacts, Fitness, Meds, Messages, Wallet). The
+app passes a reader; the page pops with the first code the reader takes and
+keeps scanning, with a message, on any other. A refused camera gets a
+message and a Try again button. A separate package, so only apps that scan
+ask for the camera.
+
+```dart
+final link = await ZtQrScanPage.open<String>(context, accept: (code) {
+  SpaceInviteLink.parse(code.text); // a FormatException keeps scanning
+  return code.text;
+});
+final text = await ztReadQrFromPicture(bytes); // a picture the app picked
+```
+
+See the package's README for the options and what an app changes when it
+moves.
 
 ### Reading another app's items (`packages/zt_suite_items`)
 
@@ -911,6 +982,31 @@ signed with its own key. Questions ("what's on tomorrow") need no code in
 the app: ZT Assist reads its own read-only copy, once the user allows it
 per app.
 
+### Pick for the keyboard (`packages/zt_keyboard_pick`)
+
+ZT Keyboard's "Insert from ZT apps" key, its card and code chips, ZT
+Browser's "Fill card" and ZT Time linking an entry open another Zero-Trust
+app with `bz.zerotrust.action.PICK_TEXT`. The user unlocks that app as
+usual and taps what to hand over; only that text goes back. The package
+holds the Android side (who may ask, the request, the answer) and
+`ZtPickPage`, which each app fills with its own items. Android only.
+
+The app's main activity keeps its `PICK_TEXT` intent filter and calls
+`ZtKeyboardPick.onCreate(this)` from `onCreate`, after `super.onCreate`:
+Android names the asking app only for a screen started for a result, and
+only the screen's creation is sure to be that request. A pick that arrives
+later (`onNewIntent`) is ignored (`ZtKeyboardPick.isPick(intent)`). Once
+unlocked, `ztTakeKeyboardPick(context, (request) => ZtPickPage(...))` shows
+the page and answers with what was tapped. See the package's README.
+
+**One check, one list.** Every app trusts another only when it is signed
+with the same key: `bz.zerotrust.core.ZtSameSigner` (`matches`,
+`isSibling`, `matchesUid`, `trustedCaller`) is that check, for apps and the
+core's plugins, with `PackageManager.checkSignatures` and nothing looser.
+`ZtIntents` (Java `bz.zerotrust.core.ZtIntents`, Dart `ZtIntents`) lists the
+actions, categories, extras and meta-data names the apps use with each
+other; a name there is never changed.
+
 ### Attachments
 
 ```dart
@@ -1152,8 +1248,10 @@ guards) and `fastKdf`. Import it only from `test/`.
 (cd packages/zt_quick_add && dart pub get && dart test)
 (cd packages/zero_trust_core && flutter pub get && flutter test)
 (cd packages/zt_sharing_ui && flutter pub get && flutter test)
+(cd packages/zt_qr_scan && flutter pub get && flutter test)
 (cd packages/zt_suite_items && flutter pub get && flutter test)
 (cd packages/zt_reminders && flutter pub get && flutter test)
+(cd packages/zt_keyboard_pick && flutter pub get && flutter test)
 # Database: every migration plus the guard tests, on a plain Postgres 16
 (cd supabase && psql -v ON_ERROR_STOP=1 -f tests/00_supabase_stub.sql \
   $(for f in migrations/*.sql; do echo -f "$f"; done) -f tests/key_guard_test.sql \

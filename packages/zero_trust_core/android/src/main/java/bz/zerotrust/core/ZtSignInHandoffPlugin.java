@@ -3,7 +3,6 @@ package bz.zerotrust.core;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,11 +36,11 @@ public final class ZtSignInHandoffPlugin
         implements FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware,
         PluginRegistry.NewIntentListener {
     static final String CHANNEL = "bz.zerotrust.core/sign_in_handoff";
-    static final String EXTRA_KIND = "bz.zerotrust.extra.HANDOFF";
-    static final String EXTRA_FROM = "bz.zerotrust.extra.HANDOFF_FROM";
-    static final String EXTRA_MODE = "bz.zerotrust.extra.HANDOFF_MODE";
-    static final String EXTRA_PAYLOAD = "bz.zerotrust.extra.HANDOFF_PAYLOAD";
-    static final String EXTRA_AT = "bz.zerotrust.extra.HANDOFF_AT";
+    static final String EXTRA_KIND = ZtIntents.EXTRA_HANDOFF;
+    static final String EXTRA_FROM = ZtIntents.EXTRA_HANDOFF_FROM;
+    static final String EXTRA_MODE = ZtIntents.EXTRA_HANDOFF_MODE;
+    static final String EXTRA_PAYLOAD = ZtIntents.EXTRA_HANDOFF_PAYLOAD;
+    static final String EXTRA_AT = ZtIntents.EXTRA_HANDOFF_AT;
     private static final int MAX_PAYLOAD = 16 * 1024;
     private static final int MAX_WAITING = 4;
 
@@ -173,12 +172,9 @@ public final class ZtSignInHandoffPlugin
 
     /** Another installed app signed with this app's key, that can be opened. */
     private boolean isSibling(String packageName) {
-        if (context == null || packageName.equals(context.getPackageName())) return false;
-        final PackageManager pm = context.getPackageManager();
+        if (context == null || !ZtSameSigner.isSibling(context, packageName)) return false;
         try {
-            return pm.checkSignatures(context.getPackageName(), packageName)
-                    == PackageManager.SIGNATURE_MATCH
-                    && pm.getLaunchIntentForPackage(packageName) != null;
+            return context.getPackageManager().getLaunchIntentForPackage(packageName) != null;
         } catch (RuntimeException e) {
             return false;
         }

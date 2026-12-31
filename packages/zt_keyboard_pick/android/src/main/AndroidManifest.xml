@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Nothing is added to the app: it declares the PICK_TEXT intent
+         filter on its own main activity. An app that opens this one for a
+         pick is visible to it without a <queries> entry, and no permission
+         is asked for: nothing leaves the phone. -->
+</manifest>

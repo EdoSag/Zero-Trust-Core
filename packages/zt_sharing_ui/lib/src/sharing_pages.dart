@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
+import 'name_dialog.dart';
 import 'pending_joins.dart';
 import 'sharing_name.dart';
 import 'sharing_strings.dart';
@@ -28,75 +29,33 @@ Future<String?> ztAskSharingName(BuildContext context, WidgetRef ref,
     // Locked or store not open: start empty.
   }
   if (!context.mounted) return null;
-  final name = await showDialog<String>(
-    context: context,
-    builder: (_) => _NameDialog(title: title, initial: current),
+  final s = ZtSharingStrings.of(context);
+  final name = await ztAskName(
+    context,
+    title: title,
+    explain: s.sharingExplain,
+    label: s.yourName,
+    helper: s.yourNameHint,
+    initial: current,
+    capitalization: TextCapitalization.words,
+    fieldKey: const Key('zt-sharing-name'),
+    actionKey: const Key('zt-sharing-name-ok'),
   );
-  if (name == null || name.trim().isEmpty) return null;
-  await ref.read(ztSharingNameProvider).save(name.trim());
-  return name.trim();
-}
-
-class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.title, required this.initial});
-  final String title;
-  final String initial;
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  late final _name = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_name.text.trim().isEmpty) return;
-    Navigator.pop(context, _name.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ZtSharingStrings.of(context);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(s.sharingExplain),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('zt-sharing-name'),
-            controller: _name,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-                labelText: s.yourName, helperText: s.yourNameHint),
-            onSubmitted: (_) => _submit(),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
-        TextButton(
-            key: const Key('zt-sharing-name-ok'),
-            onPressed: _submit,
-            child: Text(s.continueLabel)),
-      ],
-    );
-  }
+  if (name == null) return null;
+  await ref.read(ztSharingNameProvider).save(name);
+  return name;
 }
 
 /// One shared space: who is in it, people waiting to join, inviting, and
 /// leaving or (owners) deleting it for everyone. [title] is what is shared
 /// ("Groceries"); [description] adds a line about what members can do.
+///
+/// An app adds its own rows with [settings] (ZT Calendar: rename, its own
+/// colour, busy times) and a [note] under the members. [onChanged] runs
+/// after every change made here (roles, removals, people let in, leaving),
+/// so an app's screens that read the space can refresh at once, offline
+/// too. [onLeft] runs once this account has left the space or deleted it,
+/// before the page closes, for the app's own clean-up.
 class ZtSpacePage extends ConsumerStatefulWidget {
   const ZtSpacePage({
     super.key,
@@ -104,6 +63,10 @@ class ZtSpacePage extends ConsumerStatefulWidget {
     required this.title,
     this.description,
     this.inviteNow = false,
+    this.settings,
+    this.note,
+    this.onChanged,
+    this.onLeft,
   });
 
   final String spaceId;
@@ -113,17 +76,38 @@ class ZtSpacePage extends ConsumerStatefulWidget {
   /// Opens the invite right away (just shared).
   final bool inviteNow;
 
+  /// The app's own rows, between the people waiting to join and the
+  /// members. Only for a space this account is in.
+  final List<Widget> Function(BuildContext context, SpaceEntry entry)? settings;
+
+  /// A line under the members (what the others can see).
+  final String? note;
+
+  final VoidCallback? onChanged;
+
+  /// [deleted] when it was deleted for everyone.
+  final Future<void> Function({required bool deleted})? onLeft;
+
   static Future<void> open(BuildContext context,
           {required String spaceId,
           required String title,
           String? description,
-          bool inviteNow = false}) =>
+          bool inviteNow = false,
+          List<Widget> Function(BuildContext context, SpaceEntry entry)?
+              settings,
+          String? note,
+          VoidCallback? onChanged,
+          Future<void> Function({required bool deleted})? onLeft}) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => ZtSpacePage(
             spaceId: spaceId,
             title: title,
             description: description,
-            inviteNow: inviteNow),
+            inviteNow: inviteNow,
+            settings: settings,
+            note: note,
+            onChanged: onChanged,
+            onLeft: onLeft),
       ));
 
   @override
@@ -159,8 +143,10 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
 
   Future<void> _invite() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) =>
-          ZtInvitePage(spaceId: widget.spaceId, title: widget.title),
+      builder: (_) => ZtInvitePage(
+          spaceId: widget.spaceId,
+          title: widget.title,
+          onChanged: widget.onChanged),
     ));
     ref.invalidate(ztPendingJoinsProvider);
   }
@@ -173,6 +159,7 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
       if (mounted) _snack(context, ZtSharingStrings.of(context).needsInternet);
     } finally {
       if (mounted) setState(() => _busy = false);
+      widget.onChanged?.call();
     }
   }
 
@@ -252,11 +239,13 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
     final spaces = ref.read(ztSpacesProvider.notifier);
     final navigator = Navigator.of(context);
     var done = false;
+    final onLeft = widget.onLeft;
     await _run(() async {
       delete
           ? await spaces.deleteSpace(widget.spaceId)
           : await spaces.leave(widget.spaceId);
       done = true;
+      if (onLeft != null) await onLeft(deleted: delete);
     });
     if (done && mounted) navigator.pop();
   }
@@ -306,7 +295,11 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
     _pendingJoinCode = null;
     final me = ref.watch(accountServiceProvider).currentUserId;
     final space = entry.space;
-    final members = space?.members ?? const <SpaceMember>[];
+    // Owners first, then by name (as ZT Calendar lists them).
+    final members = [...?space?.members]..sort((a, b) {
+        if (a.role != b.role) return a.role == SpaceRole.admin ? -1 : 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
     final waiting = space == null || !members.any((m) => m.userId == me);
     final isAdmin = entry.info.myRole == SpaceRole.admin;
     final joins = [
@@ -367,10 +360,11 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
                   leading: const Icon(Icons.person_add_alt),
                   title: Text(s.joinRequest(j.name)),
                   subtitle: Text(s.joinRequestHint),
-                  onTap: () =>
-                      ztConfirmJoin(context, ref, j, title: widget.title),
+                  onTap: () => ztConfirmJoin(context, ref, j,
+                      title: widget.title, onChanged: widget.onChanged),
                 ),
               ),
+            ...?widget.settings?.call(context, entry),
             ListTile(
                 title: Text(s.people(members.length),
                     style: theme.textTheme.titleSmall)),
@@ -400,6 +394,11 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
                   label: Text(s.invitePeople),
                 ),
               ),
+            if (widget.note case final note?)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(note, style: theme.textTheme.bodySmall),
+              ),
           ],
           const Divider(),
           ListTile(
@@ -424,11 +423,16 @@ class _ZtSpacePageState extends ConsumerState<ZtSpacePage> {
   }
 }
 
-/// A link (and QR code) for one person to join [spaceId].
+/// A link (and QR code) for one person to join [spaceId]. The invite
+/// works once, for 7 days; an answer whose code differs is turned down,
+/// which withdraws the invite. [onChanged] runs after someone is let in or
+/// turned down.
 class ZtInvitePage extends ConsumerStatefulWidget {
-  const ZtInvitePage({super.key, required this.spaceId, required this.title});
+  const ZtInvitePage(
+      {super.key, required this.spaceId, required this.title, this.onChanged});
   final String spaceId;
   final String title;
+  final VoidCallback? onChanged;
 
   @override
   ConsumerState<ZtInvitePage> createState() => _ZtInvitePageState();
@@ -474,8 +478,8 @@ class _ZtInvitePageState extends ConsumerState<ZtInvitePage> {
                 leading: const Icon(Icons.person_add_alt),
                 title: Text(s.joinRequest(j.name)),
                 subtitle: Text(s.joinRequestHint),
-                onTap: () =>
-                    ztConfirmJoin(context, ref, j, title: widget.title),
+                onTap: () => ztConfirmJoin(context, ref, j,
+                    title: widget.title, onChanged: widget.onChanged),
               ),
             ),
           if (link == null) ...[
@@ -563,9 +567,10 @@ class _ZtInvitePageState extends ConsumerState<ZtInvitePage> {
 }
 
 /// The owner compares the code on the other person's phone, then lets them
-/// in (or turns the answer down when the codes differ).
+/// in (or turns the answer down when the codes differ, which withdraws the
+/// invite). "Later" changes nothing. [onChanged] runs after either.
 Future<void> ztConfirmJoin(BuildContext context, WidgetRef ref, PendingJoin j,
-    {required String title}) async {
+    {required String title, VoidCallback? onChanged}) async {
   final s = ZtSharingStrings.of(context);
   final spaces = ref.read(ztSpacesProvider.notifier);
   final choice = await showDialog<String>(
@@ -614,19 +619,50 @@ Future<void> ztConfirmJoin(BuildContext context, WidgetRef ref, PendingJoin j,
     if (context.mounted) _snack(context, s.needsInternet);
   }
   ref.invalidate(ztPendingJoinsProvider);
+  onChanged?.call();
 }
+
+/// Scans a QR code and returns what it says, or null when the person went
+/// back. The app (or the suite's QR scan package) supplies it.
+typedef ZtJoinScan = Future<String?> Function(BuildContext context);
 
 /// Joins a space from an invite link (pasted, scanned, or opened from a
 /// message), then shows the code to compare with the owner. Pops the
 /// [JoinStarted] once done, or null.
+///
+/// [scan] opens the app's QR scanner (it should only return a code that
+/// [SpaceInviteLink.parse] reads); without it the page's own scanner is
+/// used. The name the others see comes from [readName] and is kept with
+/// [saveName], by default the account's [ztSharingNameProvider] (ZT Meds
+/// keeps it in its own profile). [onJoined] runs once the answer is sent.
 class ZtJoinSpacePage extends ConsumerStatefulWidget {
-  const ZtJoinSpacePage({super.key, this.initialLink});
+  const ZtJoinSpacePage({
+    super.key,
+    this.initialLink,
+    this.scan,
+    this.readName,
+    this.saveName,
+    this.onJoined,
+  });
   final String? initialLink;
+  final ZtJoinScan? scan;
+  final Future<String> Function(WidgetRef ref)? readName;
+  final Future<void> Function(WidgetRef ref, String name)? saveName;
+  final void Function(JoinStarted started)? onJoined;
 
   static Future<JoinStarted?> open(BuildContext context,
-          {String? initialLink}) =>
+          {String? initialLink,
+          ZtJoinScan? scan,
+          Future<String> Function(WidgetRef ref)? readName,
+          Future<void> Function(WidgetRef ref, String name)? saveName,
+          void Function(JoinStarted started)? onJoined}) =>
       Navigator.of(context).push<JoinStarted>(MaterialPageRoute(
-          builder: (_) => ZtJoinSpacePage(initialLink: initialLink)));
+          builder: (_) => ZtJoinSpacePage(
+              initialLink: initialLink,
+              scan: scan,
+              readName: readName,
+              saveName: saveName,
+              onJoined: onJoined)));
 
   @override
   ConsumerState<ZtJoinSpacePage> createState() => _ZtJoinSpacePageState();
@@ -642,7 +678,9 @@ class _ZtJoinSpacePageState extends ConsumerState<ZtJoinSpacePage> {
   @override
   void initState() {
     super.initState();
-    ref.read(ztSharingNameProvider).read().then((name) {
+    final Future<String> Function(WidgetRef ref) read =
+        widget.readName ?? (r) => r.read(ztSharingNameProvider).read();
+    Future<String>.sync(() => read(ref)).then((name) {
       if (mounted && _name.text.isEmpty) _name.text = name;
     }).catchError((Object _) {});
   }
@@ -667,9 +705,12 @@ class _ZtJoinSpacePageState extends ConsumerState<ZtJoinSpacePage> {
   }
 
   Future<void> _scan() async {
-    final text = await Navigator.of(context)
-        .push<String>(MaterialPageRoute(builder: (_) => const _ScanPage()));
-    if (text != null) setState(() => _link.text = text);
+    final scan = widget.scan;
+    final text = scan != null
+        ? await scan(context)
+        : await Navigator.of(context)
+            .push<String>(MaterialPageRoute(builder: (_) => const _ScanPage()));
+    if (text != null && mounted) setState(() => _link.text = text);
   }
 
   Future<void> _join() async {
@@ -678,10 +719,14 @@ class _ZtJoinSpacePageState extends ConsumerState<ZtJoinSpacePage> {
     setState(() => _busy = true);
     try {
       final name = _name.text.trim();
-      await ref.read(ztSharingNameProvider).save(name);
+      final save = widget.saveName;
+      save != null
+          ? await save(ref, name)
+          : await ref.read(ztSharingNameProvider).save(name);
       final started = await ref
           .read(ztSpacesProvider.notifier)
           .answer(SpaceInviteLink.parse(_link.text), myName: name);
+      widget.onJoined?.call(started);
       if (mounted) setState(() => _started = started);
     } on SpaceRefused {
       if (mounted) _snack(context, s.inviteUsed);
@@ -814,9 +859,12 @@ class _ScanPageState extends State<_ScanPage> {
 /// Cards for people waiting to join any space this account owns, for an
 /// app's home screen. [titleOf] names each space.
 class ZtJoinRequestCards extends ConsumerWidget {
-  const ZtJoinRequestCards({super.key, required this.titleOf});
+  const ZtJoinRequestCards({super.key, required this.titleOf, this.onChanged});
 
   final String Function(String spaceId) titleOf;
+
+  /// Runs after someone is let in or turned down.
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -835,8 +883,8 @@ class ZtJoinRequestCards extends ConsumerWidget {
               leading: const Icon(Icons.person_add_alt),
               title: Text(s.joinRequestFor(j.name, titleOf(j.spaceId))),
               subtitle: Text(s.joinRequestHint),
-              onTap: () =>
-                  ztConfirmJoin(context, ref, j, title: titleOf(j.spaceId)),
+              onTap: () => ztConfirmJoin(context, ref, j,
+                  title: titleOf(j.spaceId), onChanged: onChanged),
             ),
           ),
       ],

@@ -1,0 +1,25 @@
+name: zt_keyboard_pick_example
+description: Builds an Android app with zt_keyboard_pick, so CI checks that its Android code compiles against the core's in a real app build.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  zt_keyboard_pick:
+    path: ../
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+# The encrypted SQLite build, as every Zero-Trust app sets it.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
