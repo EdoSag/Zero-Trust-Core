@@ -4,7 +4,14 @@ Apps depend on the core by the full commit of a release tag
 (`ref: <40-character sha>  # vX.Y.Z`; a tag can be moved, a commit cannot).
 Upgrade notes list what an app must change.
 
-## Unreleased (release D)
+## 1.6.0
+
+Release D: shared pieces that replace each app's own copies, and the
+database fixes from the Dec 30 security review. Three packages are new or
+changed: `zt_keyboard_pick` (new), `zt_qr_scan` (new) and `zt_sharing_ui`
+0.2.0. All 19 apps that use them were moved on Dev from Core commit
+`f96b1b0` and move to this release by changing that pin. The other apps
+only change the pin.
 
 ### Database fixes from the Dec 30 security review
 
